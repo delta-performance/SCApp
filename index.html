@@ -1192,6 +1192,30 @@
       return seance?.bonus === true || seance?.bonus === 'true' || seance?.type === 'bonus'
     }
 
+    function bonusInscrit(seance, joueurId) {
+      return (seance?.bonusMeta?.joueursInscrits || []).map(String).includes(String(joueurId))
+    }
+
+    window.inscrireSeanceBonus = async function(seanceId) {
+      if (!joueurActif?.id) return
+      try {
+        const ref=doc(db,'seances',seanceId)
+        const snap=await getDoc(ref)
+        if(!snap.exists()||!seanceEstBonus(snap.data()))throw new Error('Cette séance bonus n’est plus disponible.')
+        const seance=snap.data()
+        if(seance.statut!=='publie')throw new Error('Cette séance n’est plus publiée.')
+        const inscrits=(seance.bonusMeta?.joueursInscrits||[]).map(String)
+        const joueurId=String(joueurActif.id)
+        const dejaInscrit=inscrits.includes(joueurId)
+        const joueursInscrits=dejaInscrit?inscrits.filter(id=>id!==joueurId):[...inscrits,joueurId]
+        await updateDoc(ref,{bonusMeta:{...(seance.bonusMeta||{}),joueursInscrits}})
+        await chargerSeance({semaine:currentWeekStart})
+      } catch(e) {
+        console.error('[Bonus] Impossible de modifier l’inscription:',e)
+        alert(e.message||'Impossible de modifier ton inscription à cette séance bonus.')
+      }
+    }
+
     function ajouterSeparateurBonus(container) {
       const divider=document.createElement('div')
       divider.className='bonus-session-divider'
@@ -2489,7 +2513,8 @@
         prescription=format==='for-load'?'MAX REPS / tentative':'MAX REPS'
         if(exo?.crossTeamRole==='amrap')prescription+=' pendant le relais'
       }else if(exo?.crossTeamRole==='amrap'){
-        prescription='AMRAP pendant le relais'
+        const target=quantity!=null&&quantity!==''?` · cible ${crossTextEscP(quantity)} ${unit}`:''
+        prescription=`AMRAP pendant le relais${target}`
       }else if(format==='death-by'){
         const start=quantity==null||quantity===''?1:quantity
         prescription=`Départ ${crossTextEscP(start)} ${unit} · +${crossTextEscP(exo.crossIncrement??1)} ${unit}/min`
@@ -2529,12 +2554,14 @@
     function crossTrainingGroupSummaryP(groupe){
       const wod=groupe?.crossTraining
       if(!wod?.enabled)return ''
-      const labels={emom:'EMOM',amrap:'AMRAP','death-by':'Death By','for-time':'For Time',rft:'Rounds for Time','for-reps':'For Reps','for-load':'For Load',chipper:'Chipper',tabata:'Tabata',intervals:'Intervals','for-quality':'For Quality'}
+      const labels={emom:'EMOM',amrap:'AMRAP','death-by':'Death By','for-time':'For Time',rft:'Rounds for Time','for-reps':'For Reps','for-load':'For Load','for-tonnage':'For Tonnage',chipper:'Chipper',tabata:'Tabata',intervals:'Intervals','for-quality':'For Quality'}
       const bits=[labels[wod.format]||'CrossTraining']
       if(wod.format==='emom'){
         bits.push(`${crossTextEscP(wod.durationMinutes??10)} min`)
         bits.push(`cycle ${crossTextEscP(wod.cycleMinutes||1)} min`)
       }else if(wod.format==='amrap'||wod.format==='for-reps'){
+        bits.push(`${crossTextEscP(wod.durationMinutes??10)} min`)
+      }else if(wod.format==='for-tonnage'){
         bits.push(`${crossTextEscP(wod.durationMinutes??10)} min`)
       }else if(wod.format==='rft'){
         bits.push(`${crossTextEscP(wod.rounds??3)} rounds`)
@@ -2572,7 +2599,7 @@
       const exos=groupe?.exercices||[]
       const unit=exo=>crossTextEscP(exo.crossUnit||'reps')
       const movement=exo=>crossTextEscP(playerExerciseDisplayNameP(exo))
-      const amount=exo=>exo.maxReps?`MAX REPS${wod.format==='for-load'?' / tentative':''}`:exo.crossQuantity==null||exo.crossQuantity===''?'quantité à définir':`${crossTextEscP(exo.crossQuantity)} ${unit(exo)}`
+      const amount=exo=>exo.maxReps?`MAX REPS${wod.format==='for-load'?' / tentative':''}`:exo.crossTeamRole==='amrap'?`AMRAP pendant le relais${exo.crossQuantity!=null&&exo.crossQuantity!==''?` · cible ${crossTextEscP(exo.crossQuantity)} ${unit(exo)}`:''}`:exo.crossQuantity==null||exo.crossQuantity===''?'quantité à définir':`${crossTextEscP(exo.crossQuantity)} ${unit(exo)}`
       const movementPlan=exos.map(exo=>`${movement(exo)}: ${amount(exo)}${exo.crossLoad?` · ${wod.format==='for-load'?'repère':'charge'} ${crossTextEscP(exo.crossLoad)} ${exo.crossLoadUnit==='pct'?'% 1RM':'kg'}`:''}${exo.crossNote?` (${crossTextEscP(exo.crossNote)})`:''}`).join(' → ')||'aucun mouvement configuré'
       if(wod.format==='emom'){
         const cycle=Math.max(1,Number(wod.cycleMinutes)||1)
@@ -2594,6 +2621,7 @@
       if(wod.format==='rft')return `Répéter ${crossTextEscP(wod.rounds??3)} fois ce circuit : ${movementPlan}. Saisir le temps final ou les rounds/reps au cap.`
       if(wod.format==='amrap')return `Pendant ${crossTextEscP(wod.durationMinutes??10)} min, répéter ce circuit autant que possible : ${movementPlan}. Score : rounds complets + reps du round commencé.`
       if(wod.format==='for-reps')return `Pendant ${crossTextEscP(wod.durationMinutes??10)} min, accumuler le maximum : ${movementPlan}.`
+      if(wod.format==='for-tonnage')return `Pendant ${crossTextEscP(wod.durationMinutes??10)} min, saisir chaque série en kg et en répétitions. Score : somme de chaque poids × ses répétitions.`
       if(wod.format==='for-load'){
         return wod.loadLimitType==='time'
           ?`Trouver la charge maximale pour chaque mouvement dans ${crossTextEscP(wod.timeCap||'le temps disponible')} : ${movementPlan}.`
@@ -2610,6 +2638,15 @@
       const groupe=config?.crossTraining?config:null
       const wod=groupe?groupe.crossTraining:(typeof config==='string'?{format:config}:config||{})
       const format=wod.format
+      if(format==='for-tonnage'){
+        const rows=Math.max(1,Math.min(12,Math.floor(Number(wod.tonnageRows)||3)))
+        const fields=Array.from({length:rows},(_,index)=>[
+          {key:`score_tonnage_weight_${index+1}`,label:`Série ${index+1} · poids (kg)`,shortLabel:`S${index+1} kg`,type:'number',placeholder:'kg'},
+          {key:`score_tonnage_reps_${index+1}`,label:`Série ${index+1} · répétitions`,shortLabel:`S${index+1} reps`,type:'number',placeholder:'0'}
+        ]).flat()
+        fields.push({key:'score_tonnage_total',label:'Tonnage total calculé (kg)',shortLabel:'Tonnage total',type:'number',placeholder:'0',readOnly:true})
+        return fields
+      }
       if(format==='for-time'||format==='chipper')return [
         {key:'time',label:'Temps final (mm:ss)',shortLabel:'Temps',type:'text',placeholder:'12:34'},
         {key:'reps',label:'Reps si cap',shortLabel:'Reps cap',type:'number',placeholder:'0'}
@@ -2654,12 +2691,41 @@
       if(format==='for-quality')return [{key:'note',label:'Note qualité',shortLabel:'Qualité',type:'text',placeholder:'Validé / remarque'}]
       return [{key:'reps',label:'Total reps',type:'number',placeholder:'0'}]
     }
+    function crossTrainingBindTonnageTotalP(groupe,container){
+      if(groupe?.crossTraining?.format!=='for-tonnage'||!container)return
+      const totalInput=container.querySelector('input[data-cross-field="score_tonnage_total"]')
+      if(!totalInput)return
+      totalInput.readOnly=true
+      const update=()=>{
+        const rows=Math.max(1,Math.min(12,Math.floor(Number(groupe.crossTraining.tonnageRows)||3)))
+        let total=0,completed=0
+        for(let index=1;index<=rows;index++){
+          const weightInput=container.querySelector(`input[data-cross-field="score_tonnage_weight_${index}"]`)
+          const repsInput=container.querySelector(`input[data-cross-field="score_tonnage_reps_${index}"]`)
+          if(!weightInput?.value.trim()||!repsInput?.value.trim())continue
+          const weight=Number(weightInput.value),reps=Number(repsInput.value)
+          if(!Number.isFinite(weight)||!Number.isFinite(reps))continue
+          total+=weight*reps
+          completed++
+        }
+        totalInput.value=completed?String(Number(total.toFixed(1))):''
+      }
+      container.addEventListener('input',update)
+      update()
+    }
     function crossTrainingScoreFormulaFieldsP(groupe){
       const formula=groupe?.crossTraining?.scoreFormula
       if(!formula?.enabled)return []
       const defaults={time:{enabled:true,operator:'+',weight:1},reps:{enabled:true,operator:'-',weight:1},rounds:{enabled:false,operator:'+',weight:1},load:{enabled:false,operator:'+',weight:1}}
-      const labels={time:['Temps (secondes)','Temps s'],reps:['Reps cumulées tous exercices','Reps'],rounds:['Rounds','Rounds'],load:['Charges cumulées (kg)','Charge kg']}
-      return Object.entries(labels).filter(([key])=>({...defaults[key],...(formula.terms?.[key]||{})}).enabled).map(([key,[label,shortLabel]])=>({key:key==='reps'?'reps_total':`score_${key}`,label,shortLabel,type:'number',placeholder:'0'}))
+      const labels={time:['Temps (secondes)','Temps s'],reps:['Reps par exercice','Reps'],rounds:['Rounds','Rounds'],load:['Charges cumulées (kg)','Charge kg']}
+      return Object.entries(labels).filter(([key])=>({...defaults[key],...(formula.terms?.[key]||{})}).enabled).flatMap(([key,[label,shortLabel]])=>{
+        if(key==='time'&&crossTrainingResultFieldsP(groupe).some(field=>field.key==='time'))return[]
+        if(key==='reps'&&(groupe?.exercices||[]).length)return groupe.exercices.map(exo=>{
+          const name=playerExerciseDisplayNameP(exo)||'Mouvement'
+          return{key:`score_reps_exercise_${exo.id}`,label:`${name} · reps réalisées`,shortLabel:`${name.slice(0,7)} reps`,type:'number',placeholder:'0'}
+        })
+        return[{key:key==='reps'?'reps_total':`score_${key}`,label,shortLabel,type:'number',placeholder:'0'}]
+      })
     }
     function crossTrainingMemberMaxExosP(groupe){
       return groupe?.crossTraining?.teamMode==='team'&&groupe.crossTraining.teamAssignmentMode==='team-count'
@@ -2677,8 +2743,12 @@
           fields.push({key:`load_${exo.id}`,label:`${name} · charge à confirmer/modifier (kg)`,shortLabel:`Charge ${name.slice(0,8)}`,type:'number',placeholder:'kg'})
         })
       }
-      fields.push({key:'reps_total',label:'Total reps réalisées',shortLabel:'Total reps',type:'number',placeholder:'0'})
-      crossTrainingScoreFormulaFieldsP(groupe).forEach(field=>{
+      const formulaFields=groupe?.crossTraining?.format==='for-tonnage'?[]:crossTrainingScoreFormulaFieldsP(groupe)
+      const hasExerciseRepFields=formulaFields.some(field=>field.key.startsWith('score_reps_exercise_'))
+      if(hasExerciseRepFields){const index=fields.findIndex(field=>field.key==='reps');if(index>=0)fields.splice(index,1)}
+      const needsTotalReps=(!['death-by','for-tonnage'].includes(groupe?.crossTraining?.format)||formulaFields.some(field=>field.key==='reps_total'))&&!hasExerciseRepFields
+      if(needsTotalReps)fields.push({key:'reps_total',label:'Total reps réalisées',shortLabel:'Total reps',type:'number',placeholder:'0'})
+      formulaFields.forEach(field=>{
         if(memberMaxExos.length&&field.key==='score_load')return
         if(!fields.some(existing=>existing.key===field.key))fields.push(field)
       })
@@ -2837,7 +2907,7 @@
         const restSec=Math.max(0,Number.isFinite(savedRest)?savedRest:(format==='tabata'?10:20))
         return{kind:'interval',label:format==='tabata'?'TABATA':'INTERVALS',intervals,workSec,restSec,totalSec:intervals*workSec+Math.max(0,intervals-1)*restSec}
       }
-      if(format==='amrap'||format==='for-reps')return{kind:'countdown',label:format==='amrap'?'AMRAP':'FOR REPS',totalSec:minutes*60}
+      if(format==='amrap'||format==='for-reps'||format==='for-tonnage')return{kind:'countdown',label:format==='amrap'?'AMRAP':format==='for-tonnage'?'FOR TONNAGE':'FOR REPS',totalSec:minutes*60}
       if(format==='for-load'&&wod?.loadLimitType==='time'){
         const exerciseTimeTotal=exerciseSegments.reduce((total,exercise)=>total+exercise.totalSec,0)
         if(wod?.loadTimeScope==='exercise'&&exerciseTimeTotal>0)return{kind:'countdown',label:'FOR LOAD · TEMPS PAR EXERCICE',totalSec:exerciseTimeTotal,exerciseSegments}
@@ -3065,11 +3135,19 @@
       )
       timerSessions.forEach(seance=>{
         const timerQuery=query(collection(db,'chargesReelles'),where('seance_id','==',seance.id),where('joueur_id','==',joueurId))
+        let receivedInitialSnapshot=false
         try{
-          const unsubscribe=onSnapshot(timerQuery,async()=>{
+          const unsubscribe=onSnapshot(timerQuery,async(snap)=>{
             try{
-              const values=await chargerChargesReellesSeances([seance.id],joueurId)
-              const data=values.get(`${seance.id}_${joueurId}`)||{}
+              let data={}
+              if(!receivedInitialSnapshot){
+                receivedInitialSnapshot=true
+                const docSnap=(snap?.docs||[]).find(d=>String(d.id)===`${seance.id}_${joueurId}`)
+                data=docSnap?.data()||{}
+              }else{
+                const values=await chargerChargesReellesSeances([seance.id],joueurId)
+                data=values.get(`${seance.id}_${joueurId}`)||{}
+              }
               let refreshTeamCards=false
               document.querySelectorAll('[data-player-team-wod]').forEach(card=>{
                 if(card.dataset.teamSessionId!==seance.id)return
@@ -3235,6 +3313,7 @@
             const key=crossTrainingResultKeyP(seanceId,bloc.id,groupe.id,selectedTeam,field.key)
             const input=document.createElement('input');input.type=field.type;input.placeholder=field.placeholder
             input.dataset.crossField=field.key
+            input.readOnly=!!field.readOnly
             input.value=scoreMatches?chargesReelles[key]||'':''
             input.style.cssText='width:100%;padding:9px;border:1px solid #2a2a2a;border-radius:7px;background:#0f0f0f;color:#79B8FF;font-size:14px;font-weight:700;'
             const fieldLabel=document.createElement('label');fieldLabel.style.cssText='display:flex;flex-direction:column;gap:4px;flex:1;min-width:100px;font-size:10px;color:#888;';fieldLabel.textContent=field.label;fieldLabel.appendChild(input)
@@ -3249,6 +3328,7 @@
             }
             fieldsWrap.appendChild(fieldLabel)
           })
+          crossTrainingBindTonnageTotalP(groupe,fieldsWrap)
           teamContent.appendChild(fieldsWrap)
           crossTrainingMemberMaxExosP(groupe).forEach(exo=>{
             const key=crossTrainingResultKeyP(seanceId,bloc.id,groupe.id,joueurId,`member_load_${exo.id}`)
@@ -3434,6 +3514,8 @@
             input.type=field.type;input.placeholder=field.placeholder
             input.value=scoreMatchesPair?chargesReelles[key]||'':''
             input.title=field.label
+            input.dataset.crossField=field.key
+            input.readOnly=!!field.readOnly
             input.style.cssText='width:100%;padding:9px;border:1px solid #2a2a2a;border-radius:7px;background:#0f0f0f;color:#79B8FF;font-size:14px;font-weight:700;'
             input.onchange=async()=>{
               const value=input.value.trim()
@@ -3464,6 +3546,7 @@
             }
             label.appendChild(input);fieldsWrap.appendChild(label)
           })
+          crossTrainingBindTonnageTotalP(groupe,fieldsWrap)
           card.appendChild(fieldsWrap)
           const validate=document.createElement('button')
           validate.type='button'
@@ -3528,6 +3611,8 @@
         input.placeholder=field.placeholder
         input.value=savedValue!=null&&savedValue!==''?String(savedValue):target?String(target.kg):''
         input.dataset.chargeKey=key
+        input.dataset.crossField=field.key
+        input.readOnly=!!field.readOnly
         input.style.cssText='width:100%;padding:9px;border:1px solid #2a2a2a;border-radius:7px;background:#0f0f0f;color:#79B8FF;font-size:15px;font-weight:700;'
         let confirmTarget=null
         if(target||loadExo?.crossLoadUnit==='pct'){
@@ -3557,6 +3642,7 @@
         if(confirmTarget)label.appendChild(confirmTarget)
         row.appendChild(label)
       })
+      crossTrainingBindTonnageTotalP(groupe,row)
       card.appendChild(row)
       return card
     }
@@ -4005,8 +4091,9 @@
           return
         }
         
-        // Filtrer uniquement les séances où le joueur est assigné (blocs normaux + blessés)
+        // Les séances bonus sont visibles par tous ; l'inscription active la saisie.
         const seancesJoueur = seancesSemaine.filter(seance => {
+          if(seanceEstBonus(seance))return true
           const allBlocs = [...(seance.blocs || []), ...(seance.blocsBlesses || [])]
           return allBlocs.some(bloc => blocAssigneJoueur(bloc, joueurActif))
         })
@@ -4017,25 +4104,45 @@
           return
         }
 
-        // Stocker les séances affichées pour résoudre les options plus tard
-        window._seancesAffichees = seancesJoueur
+        const seancesPourAffichage=seancesJoueur.map(seance=>{
+          if(!seanceEstBonus(seance))return seance
+          const joueurId=String(joueurActif.id)
+          return {
+            ...seance,
+            blocs:(seance.blocs||[]).map(bloc=>({...bloc,groupes:(bloc.groupes||[]).map(groupe=>({
+              ...groupe,
+              joueurs:[...new Set([...(groupe.joueurs||[]).map(String),joueurId])],
+              joueursForcesExclus:(groupe.joueursForcesExclus||[]).filter(id=>String(id)!==joueurId),
+              affectationsJoueurs:{...(groupe.affectationsJoueurs||{}),[joueurId]:{...(groupe.affectationsJoueurs?.[joueurId]||{}),actif:true}}
+            }))})),
+            blocsBlesses:(seance.blocsBlesses||[]).map(bloc=>({...bloc,groupes:(bloc.groupes||[]).map(groupe=>({
+              ...groupe,
+              joueurs:[...new Set([...(groupe.joueurs||[]).map(String),joueurId])],
+              joueursForcesExclus:(groupe.joueursForcesExclus||[]).filter(id=>String(id)!==joueurId),
+              affectationsJoueurs:{...(groupe.affectationsJoueurs||{}),[joueurId]:{...(groupe.affectationsJoueurs?.[joueurId]||{}),actif:true}}
+            }))}))
+          }
+        })
+
+        // Ces copies locales donnent accès à la vue bonus sans créer d'attribution coach.
+        window._seancesAffichees = seancesPourAffichage
         let chargesParSeance = new Map()
         try {
           chargesParSeance = await chargerChargesReellesSeances(
-            seancesJoueur.map(seance => seance.id),
+            seancesPourAffichage.map(seance => seance.id),
             joueurActif.id
           )
         } catch(e) {
           console.warn('[Joueur] Chargement groupé des charges indisponible:', e)
         }
-        startPlayerWodTimerListeners(seancesJoueur,joueurActif)
+        startPlayerWodTimerListeners(seancesPourAffichage,joueurActif)
         
         // Afficher toutes les séances de la semaine où le joueur est assigné
         c.innerHTML='<div style="font-size:11px;color:#555;margin-bottom:12px;">Séances de cette semaine</div>'
         
         let aUneSeance=false
         let separateurBonusAjoute=false
-        for(const sa of seancesSemaine){
+        for(const sa of seancesPourAffichage){
           const estAssigne = [...(sa.blocs || []), ...(sa.blocsBlesses || [])]
             .some(b=>blocAssigneJoueur(b, joueurActif))
           if(!estAssigne) continue
@@ -4069,6 +4176,23 @@
           const body=document.createElement('div')
           body.id=seanceId+'-body'
           body.style.display='none'
+          const estInscritBonus=estBonusSeance&&bonusInscrit(sa,joueurActif.id)
+          body.inert=estBonusSeance&&!estInscritBonus
+          if(estBonusSeance&&!estInscritBonus){
+            const note=document.createElement('div')
+            note.style.cssText='padding:10px 12px;margin:8px;background:#1D9E7511;border:1px solid #1D9E7533;border-radius:8px;color:#8BE0B0;font-size:11px;'
+            note.textContent='Aperçu global en lecture seule. Inscris-toi pour saisir tes résultats.'
+            body.appendChild(note)
+          }
+
+          if(estBonusSeance){
+            const inscription=document.createElement('button')
+            inscription.type='button'
+            inscription.style.cssText=`width:calc(100% - 16px);margin:8px;padding:9px 12px;border-radius:8px;border:1px solid #1D9E7566;background:${estInscritBonus?'#1D9E7522':'#1D9E7511'};color:#8BE0B0;font-size:11px;font-weight:700;cursor:pointer;`
+            inscription.textContent=estInscritBonus?'✓ Inscrit — appuie pour te désinscrire':'👀 Vue globale — m’inscrire pour remplir'
+            inscription.onclick=()=>window.inscrireSeanceBonus(sa.id)
+            seanceCard.appendChild(inscription)
+          }
           
           let aBlocPourMoi=false
           const allBlocsP = [...(sa.blocs || []), ...(sa.blocsBlesses || [])]
@@ -8011,7 +8135,7 @@ function renderRapportMatch(c, allMatches, persoHist, selectedKey) {
   if (tab === 'match') renderMatchTab(c, selectedMatch, persoHist)
   else if (tab === 'poste') renderPosteTab(c, selectedMatch)
   else if (tab === 'classement') renderMatchClassement(c, selectedMatch)
-  else renderIndividuelTab(c, persoHist, window.__persoMatchs || {})
+  else renderIndividuelTab(c, persoHist, window.__persoMatchs || {}, selectedMatch.key)
 }
 
 function renderQTBarChart(c, qtStats, field, title, unit, color) {
@@ -8639,7 +8763,7 @@ function renderKPIs(c, data, titre) {
   c.appendChild(kpi)
 }
 
-function renderIndividuelTab(c, persoHist, persoMatchs) {
+function renderIndividuelTab(c, persoHist, persoMatchs, selectedMatchKey = window.__selectedMatchKey) {
   if (!persoHist.length) {
     c.innerHTML += '<div class="empty-msg" style="margin-top:20px;">Aucune donnée individuelle de match.</div>'
     return
@@ -8649,10 +8773,18 @@ function renderIndividuelTab(c, persoHist, persoMatchs) {
     if (!da || !db) return 0
     return db - da
   })
-  const last = hist[0]
-  // Récupérer les stats détaillées du dernier match depuis persoMatchs (données brutes)
-  const lastMatchKey = last.matchKey || last.seance || ''
-  const lastMatchStats = (persoMatchs && persoMatchs[lastMatchKey]) || null
+  const selectedMatch = (window.__allMatches || []).find(m => m.key === selectedMatchKey)
+  const selectedHist = hist.find(h =>
+    h.matchKey === selectedMatchKey
+    || h.seance === selectedMatchKey
+    || (selectedMatch && (h.seance === selectedMatch.nom || h.period === selectedMatch.nom))
+  )
+  const last = selectedHist || (selectedMatch
+    ? { date: selectedMatch.date, seance: selectedMatch.nom || selectedMatch.key, matchKey: selectedMatchKey }
+    : hist[0])
+  // Les indicateurs et graphiques doivent suivre le match choisi dans le sélecteur.
+  const lastMatchKey = selectedHist?.matchKey || selectedMatchKey || last.matchKey || last.seance || ''
+  const lastMatchStats = (persoMatchs && (persoMatchs[lastMatchKey] || persoMatchs[last.matchKey])) || null
 
   // Utiliser les stats brutes si disponibles (HI correct), sinon fallback sur l'historique
   const lastHI = lastMatchStats ? lastMatchStats.distHI : (last.distHI || 0)
@@ -8678,11 +8810,11 @@ function renderIndividuelTab(c, persoHist, persoMatchs) {
   const avgVmax = hist.length ? hist.reduce((acc, h) => acc + (h.vmax || 0), 0) / hist.length : 0
   const totalDuree = hist.reduce((acc, h) => acc + ((h.duree || 0) * 60), 0)
 
-  // Dernier match — KPIs
+  // Match sélectionné — KPIs
   const hero = document.createElement('div')
   hero.style.cssText = 'background:#1a1a1a;border:1px solid #2a2a2a;border-radius:14px;padding:14px;margin-bottom:14px;'
   hero.innerHTML = `
-    <div style="font-size:11px;color:#FECC00;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Dernier match — ${fmtDate(last.date)}</div>
+    <div style="font-size:11px;color:#FECC00;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Match sélectionné — ${fmtDate(last.date)}</div>
     <div style="font-size:13px;color:#aaa;margin-bottom:12px;">${last.seance || last.period || 'Match'}</div>
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
       <div style="background:#0f0f0f;border-radius:10px;padding:10px;text-align:center;">
