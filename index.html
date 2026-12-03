@@ -2456,9 +2456,9 @@
       const unitFor=type=>type==='time'?'s':type==='meters'?'m':' reps'
       const splits=Array.isArray(drop.clusterSplit)?drop.clusterSplit:[]
       const clusterParts=splits.length>1?splits.map(part=>`${crossTextEscP(part.value)}${unitFor(part.type)}`).join('+'):drop.clusterPattern?crossTextEscP(drop.clusterPattern):''
-      const reps=clusterParts?`${clusterParts} (cluster)`:`${crossTextEscP(drop.nbReps||8)}${unitFor(drop.repsMode)}`
+      const reps=drop.maxReps?'MAX REPS':clusterParts?`${clusterParts} (cluster)`:`${crossTextEscP(drop.nbReps||8)}${unitFor(drop.repsMode)}`
       const plan=drop.variableSeries&&drop.seriesData?.length
-        ? drop.seriesData.map((series,index)=>`D${index+1}: ${crossTextEscP(series.reps??drop.nbReps??8)}${unitFor(drop.repsMode)} @ ${crossTextEscP(series.intensity??drop.pct??70)}%`).join(' · ')
+        ? drop.seriesData.map((series,index)=>`D${index+1}: ${drop.maxReps?'MAX REPS':`${crossTextEscP(series.reps??drop.nbReps??8)}${unitFor(drop.repsMode)}`} @ ${crossTextEscP(series.intensity??drop.pct??70)}%`).join(' · ')
         : `${crossTextEscP(drop.nbSets||2)}×${reps} · ${crossTextEscP(drop.pct||70)}% de la charge précédente`
       const clusterInfo=drop.variableSeries&&clusterParts?` · cluster ${clusterParts}`:''
       return `<div class="seance-exo-params" style="color:#E9A23B;"><b style="display:inline-block;padding:1px 5px;border:1px solid #E9A23B;border-radius:4px;">D</b> ${plan}${clusterInfo}${drop.clusterRest?' · cluster repos '+crossTextEscP(drop.clusterRest):''}</div>`
@@ -4406,7 +4406,7 @@
                   const target=previous!=null?Math.round(previous*(dropPct/100)*2)/2:null
                   const repsUnit=drop.repsMode==='time'?'s':drop.repsMode==='meters'?'m':' reps'
                   const cluster=Array.isArray(drop.clusterSplit)&&drop.clusterSplit.length>1?` · C${drop.clusterSplit.map(part=>part.value).join('+')}`:''
-                  const prescribed=`${seriesData?.reps??drop.nbReps??8}${repsUnit}${cluster}`
+                  const prescribed=drop.maxReps?`MAX REPS${cluster}`:`${seriesData?.reps??drop.nbReps??8}${repsUnit}${cluster}`
                   const box=document.createElement('div')
                   box.className='serie-box'
                   box.style.borderColor='#E9A23B55'
@@ -4414,6 +4414,17 @@
                   label.className='serie-lbl'
                   label.style.color='#E9A23B'
                   label.textContent=`D${d} · ${prescribed} · ${dropPct}%`
+                  if(drop.maxReps){
+                    const repsKey=`${base}_drop_reps_s${d}`
+                    const repsInput=document.createElement('input')
+                    repsInput.className='serie-inp drop-set-reps-input'
+                    repsInput.type='number';repsInput.min='0';repsInput.step='1';repsInput.inputMode='numeric'
+                    repsInput.value=chargesReelles[repsKey]??''
+                    repsInput.placeholder='Reps réalisées'
+                    repsInput.setAttribute('aria-label',`Drop Set ${d} répétitions réalisées`)
+                    repsInput.onchange=()=>window.sauverDropSetReps(sa.id,repsKey,joueurActif.id,repsInput.value,repsInput)
+                    box.append(label,repsInput)
+                  }else box.appendChild(label)
                   const input=document.createElement('input')
                   input.className='serie-inp drop-set-input'
                   input.type='number';input.step='0.5';input.inputMode='decimal'
@@ -4430,7 +4441,7 @@
                   const hint=document.createElement('div')
                   hint.className='serie-pre'
                   hint.textContent=target!=null?`${target} kg prévu`:'Saisis la charge du set précédent'
-                  box.append(label,input,hint)
+                  box.append(input,hint)
                   dropGrid.appendChild(box)
                   const actualNumber=parseFloat(actual)
                   previous=Number.isFinite(actualNumber)?actualNumber:target
@@ -6225,6 +6236,16 @@
         clearPlayerWorkDraft(clef)
         _notifyShellChange('chargesReelles',`${seanceId}_${joueurId}`,'updateDoc','Drop Set')
       }catch(error){console.error('[Joueur] sauvegarde Drop Set:',error)}
+    }
+    window.sauverDropSetReps=async function(seanceId,clef,joueurId,val,input){
+      const value=String(val??'').trim()
+      chargesReelles[clef]=value
+      if(input)input.style.color=value?'#1D9E75':'#FECC00'
+      try{
+        await setDoc(doc(db,'chargesReelles',`${seanceId}_${joueurId}`),{[clef]:value,seance_id:seanceId,updatedAt:serverTimestamp()},{merge:true})
+        clearPlayerWorkDraft(clef)
+        _notifyShellChange('chargesReelles',`${seanceId}_${joueurId}`,'updateDoc','Drop Set reps')
+      }catch(error){console.error('[Joueur] sauvegarde reps Drop Set:',error)}
     }
     window.sauverBackoffSet=async function(seanceId,clef,joueurId,val,input){
       const value=String(val??'').replace(',','.').trim()
