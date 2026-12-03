@@ -2469,9 +2469,9 @@
       const unit=backoff.repsMode==='time'?'s':backoff.repsMode==='meters'?'m':' reps'
       const splits=Array.isArray(backoff.clusterSplit)?backoff.clusterSplit:[]
       const clusterParts=splits.length>1?splits.map(part=>`${crossTextEscP(part.value)}${part.type==='time'?'s':part.type==='meters'?'m':' reps'}`).join('+'):''
-      const reps=clusterParts?`${clusterParts} (cluster)`:`${crossTextEscP(backoff.nbReps||8)}${unit}`
+      const reps=backoff.maxReps?'MAX REPS':clusterParts?`${clusterParts} (cluster)`:`${crossTextEscP(backoff.nbReps||8)}${unit}`
       const plan=backoff.variableSeries&&backoff.seriesData?.length
-        ?backoff.seriesData.map((serie,index)=>`B${index+1}: ${crossTextEscP(serie.reps??backoff.nbReps??8)}${unit} @ ${crossTextEscP(serie.intensity??backoff.pct??80)}%`).join(' · ')
+        ?backoff.seriesData.map((serie,index)=>`B${index+1}: ${backoff.maxReps?'MAX REPS':`${crossTextEscP(serie.reps??backoff.nbReps??8)}${unit}`} @ ${crossTextEscP(serie.intensity??backoff.pct??80)}%`).join(' · ')
         :`${crossTextEscP(backoff.nbSets||3)}×${reps} · ${crossTextEscP(backoff.pct||80)}% du Top Set (plateau)`
       const clusterInfo=backoff.variableSeries&&clusterParts?` · cluster ${clusterParts}`:''
       return `<div class="seance-exo-params" style="color:#79B8FF;"><b style="display:inline-block;padding:1px 5px;border:1px solid #79B8FF;border-radius:4px;">B</b> ${plan}${clusterInfo}${backoff.clusterRest?' · cluster repos '+crossTextEscP(backoff.clusterRest):''}</div>`
@@ -3254,7 +3254,7 @@
         const label=document.createElement('div')
         label.className='serie-lbl'
         label.style.color='#79B8FF'
-        label.textContent=`B${number} · ${reps} reps${cluster} · ${pct}% plateau`
+        label.textContent=`B${number} · ${backoff.maxReps?'MAX REPS':`${reps} reps`}${cluster} · ${pct}% plateau`
         const input=document.createElement('input')
         input.className='serie-inp backoff-set-input'
         input.type='number';input.step='0.5';input.inputMode='decimal';input.value=actual
@@ -3264,7 +3264,17 @@
         const hint=document.createElement('div')
         hint.className='serie-pre'
         hint.textContent=target!=null?`${target} kg · plateau`:'Charge de référence du Top Set'
-        box.append(label,input,hint)
+        if(backoff.maxReps){
+          const repsKey=`${base}_backoff_reps_s${number}`
+          const repsInput=document.createElement('input')
+          repsInput.className='serie-inp backoff-set-reps-input'
+          repsInput.type='number';repsInput.min='0';repsInput.step='1';repsInput.inputMode='numeric'
+          repsInput.value=chargesReelles[repsKey]??''
+          repsInput.placeholder='Reps réalisées'
+          repsInput.setAttribute('aria-label',`Back-off Set ${number} répétitions réalisées`)
+          repsInput.onchange=()=>window.sauverBackoffSetReps(seanceId,repsKey,joueurId,repsInput.value,repsInput)
+          box.append(label,repsInput,input,hint)
+        }else box.append(label,input,hint)
         wrap.appendChild(box)
       }
       return wrap
@@ -6257,6 +6267,16 @@
         clearPlayerWorkDraft(clef)
         _notifyShellChange('chargesReelles',`${seanceId}_${joueurId}`,'updateDoc','Back-off Set')
       }catch(error){console.error('[Joueur] sauvegarde Back-off Set:',error)}
+    }
+    window.sauverBackoffSetReps=async function(seanceId,clef,joueurId,val,input){
+      const value=String(val??'').trim()
+      chargesReelles[clef]=value
+      if(input)input.style.color=value?'#1D9E75':'#79B8FF'
+      try{
+        await setDoc(doc(db,'chargesReelles',`${seanceId}_${joueurId}`),{[clef]:value,seance_id:seanceId,updatedAt:serverTimestamp()},{merge:true})
+        clearPlayerWorkDraft(clef)
+        _notifyShellChange('chargesReelles',`${seanceId}_${joueurId}`,'updateDoc','Back-off Set reps')
+      }catch(error){console.error('[Joueur] sauvegarde reps Back-off Set:',error)}
     }
 
     window.sauverToutesLesSeries=async function(seanceId,clefBase,nbSets,joueurId,val,inp,ckId){
