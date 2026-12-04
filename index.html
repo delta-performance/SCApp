@@ -96,6 +96,10 @@
     .seance-exo-nom { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
     .seance-exo-params { font-size: 11px; color: #666; margin-bottom: 7px; }
     .seance-charge { display: inline-block; padding: 3px 10px; border-radius: 7px; background: #FECC0022; color: #FECC00; font-size: 13px; font-weight: 700; border: 1px solid #FECC0044; margin-bottom: 8px; }
+    .seance-last-load { margin: 0 0 8px; font-size: 11px; color: #9a9a9a; }
+    .seance-last-load summary { width: fit-content; cursor: pointer; color: #a8b8ad; list-style-position: inside; }
+    .seance-last-load summary strong { color: #8BE0B0; }
+    .seance-last-load-context { padding: 6px 0 0 14px; color: #777; line-height: 1.5; }
     .seance-exo-comment { font-size: 11px; color: #aaa; margin-top: 6px; padding: 8px 10px; background: #111; border-radius: 8px; border-left: 2px solid #FECC0066; line-height: 1.5; white-space: pre-wrap; }
     .seance-bloc-comment { font-size: 11px; color: #888; padding: 6px 14px; background: #181818; border-bottom: 1px solid #111; line-height: 1.4; }
     .series-grid { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
@@ -1382,6 +1386,96 @@
         .eq('joueur_id', joueurId)
       if (error) throw error
       return groupPlayerChargeRows(data)
+    }
+
+    function normaliserNomExerciceJoueur(nom) {
+      return String(nom || '').toLowerCase().normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '').trim().replace(/s$/, '')
+    }
+
+    function derniereChargeExerciceJoueur(nomExercice, dateSeance, historiqueSeances, chargesParSeance, joueurId) {
+      const nomNormalise = normaliserNomExerciceJoueur(nomExercice)
+      const seancesPrecedentes = (historiqueSeances || [])
+        .filter(seance => seance.statut === 'publie' && seance.date && seance.date < dateSeance)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+
+      for (const seance of seancesPrecedentes) {
+        const charges = chargesParSeance.get(`${seance.id}_${joueurId}`) || {}
+        const blocs = [...(seance.blocs || []), ...(seance.blocsBlesses || [])]
+        for (const bloc of blocs) {
+          for (const groupe of bloc.groupes || []) {
+            if (!groupeAssigneJoueur(groupe, joueurActif)) continue
+            for (const exo of groupe.exercices || []) {
+              if (normaliserNomExerciceJoueur(exo.exercice) !== nomNormalise) continue
+              if (exo.isEnergetique || exo.maxReps || isBroadJump(exo.exercice) || isKeiserExercice(exo.exercice)) continue
+              const base = `${seance.id}_${bloc.id}_${groupe.id}_${exo.id}_${joueurId}`
+              const setCount = Math.max(1, Number(exo.nbSets) || 1)
+              let series = Array.from({ length: setCount }, (_, index) => ({
+                index: index + 1,
+                charge: charges[`${base}_s${index + 1}`]
+              })).filter(serie => serie.charge !== undefined && serie.charge !== null && serie.charge !== '')
+
+              if (!series.length && charges[base] !== undefined && charges[base] !== null && charges[base] !== '') {
+                series = [{ index: null, charge: charges[base] }]
+              }
+              if (!series.length) continue
+
+              series = series.filter(serie => {
+                const value = parseFloat(serie.charge)
+                return Number.isFinite(value) && value >= 0
+              })
+              if (!series.length) continue
+
+              const unit = exo.intensityUnit || exo.intensityType || 'RPE'
+              const unitLabel = unit === 'PCT' ? '%' : unit === 'VITESSE' ? 'm/s' : unit
+              const setData = exo.variableSeries && Array.isArray(exo.seriesData) ? exo.seriesData : []
+              const formatReps = value => {
+                if (exo.repsIsTime) return `${value} s`
+                if (exo.repsIsMeters) return `${value} m`
+                return `${value} reps`
+              }
+              const repsContext = setData.length
+                ? setData.map((serie, index) => `S${index + 1}: ${formatReps(serie.reps ?? exo.nbReps ?? '?')}`).join(' · ')
+                : `${setCount} × ${formatReps(exo.nbReps ?? '?')}`
+              const intensityContext = setData.length
+                ? setData.map((serie, index) => `S${index + 1}: ${serie.intensity ?? exo.rpe ?? '?'} ${unitLabel}`).join(' · ')
+                : `${exo.rpe ?? '?'} ${unitLabel}`
+              const chargesContext = series.length > 1 && new Set(series.map(serie => String(serie.charge))).size > 1
+                ? series.map(serie => `${serie.index ? `S${serie.index} ` : ''}${serie.charge} kg`).join(' · ')
+                : `${series[0].charge} kg`
+              const jours = Math.max(0, Math.floor(
+                (new Date(`${aujourdhui}T12:00:00`).getTime() - new Date(`${seance.date}T12:00:00`).getTime()) / 86400000
+              ))
+
+              return {
+                chargesContext,
+                chargeCible: series[series.length - 1].charge,
+                repsContext,
+                intensityContext,
+                jours
+              }
+            }
+          }
+        }
+      }
+      return null
+    }
+
+    function creerDetailDerniereChargeJoueur(historique) {
+      if (!historique) return null
+      const details = document.createElement('details')
+      details.className = 'seance-last-load'
+      const summary = document.createElement('summary')
+      const dateLabel = historique.jours === 0 ? "aujourd'hui" : `il y a ${historique.jours} jour${historique.jours > 1 ? 's' : ''}`
+      summary.append('Dernière charge : ')
+      const charge = document.createElement('strong')
+      charge.textContent = historique.chargesContext
+      summary.append(charge, ` · ${dateLabel} · ⓘ`)
+      const context = document.createElement('div')
+      context.className = 'seance-last-load-context'
+      context.textContent = `Contexte : ${historique.repsContext} @ ${historique.intensityContext}`
+      details.append(summary, context)
+      return details
     }
 
     // Load custom event types from Firebase (merge with defaults like planning.html)
@@ -4114,6 +4208,25 @@
           return
         }
 
+        let historiqueSeances = []
+        let chargesHistorique = new Map()
+        try {
+          const dateDebutHistorique = new Date(lundi)
+          dateDebutHistorique.setFullYear(dateDebutHistorique.getFullYear() - 1)
+          const historiqueSnap = await getDocs(query(
+            collection(db, 'seances'),
+            where('date', '>=', dateStrLocal(dateDebutHistorique)),
+            where('date', '<=', dimancheStr)
+          ))
+          historiqueSeances = historiqueSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+          chargesHistorique = await chargerChargesReellesSeances(
+            historiqueSeances.map(seance => seance.id),
+            joueurActif.id
+          )
+        } catch(e) {
+          console.warn('[Joueur] Historique des charges indisponible:', e)
+        }
+
         const seancesPourAffichage=seancesJoueur.map(seance=>{
           if(!seanceEstBonus(seance))return seance
           const joueurId=String(joueurActif.id)
@@ -4281,8 +4394,12 @@
               const unit=exo.intensityUnit||exo.intensityType||'RPE'
               const broadJump=isBroadJump(exo.exercice)
               const keiser=isKeiserExercice(exo.exercice)
-              const reco=isMaxReps?'Max reps':broadJump?'cm':labelChargeReco(exo)
+              const historiqueExo = derniereChargeExerciceJoueur(exo.exercice, sa.date || '', historiqueSeances, chargesHistorique, joueurActif.id)
+              let reco=isMaxReps?'Max reps':broadJump?'cm':labelChargeReco(exo)
               const traction=isTraction(exo.exercice)
+              if (historiqueExo && !isMaxReps && !broadJump && !keiser && !traction && !/(kg|w|pdc)/i.test(reco)) {
+                reco = `${historiqueExo.chargeCible} kg (repère)`
+              }
               const unitLabel = broadJump ? 'cm' : (unit === 'PCT' || unit === '%' ? '%' : unit === 'Vitesse (m/s)' || unit === 'VITESSE' ? 'm/s' : unit === 'PDC' ? 'PDC' : unit === '% PDC' ? '% PDC' : unit === 'kg' ? 'kg' : unit === 'W' ? 'W' : 'RPE')
               const hasInput=isMaxReps||(unit!=='RPE'&&unit!=='kg'&&unit!=='W'&&unit!=='PDC')||traction||broadJump||keiser // RPE/kg/W/PDC = pas de saisie, sauf pour les tractions/dips/keiser
               
@@ -4313,12 +4430,15 @@
                   <div class="seance-exo-nom">${exo.isSuperset?'↳ ':''}${megaLabel||''}. ${playerExerciseDisplayNameP(exo)}${optRes.isOption?' <span style="color:#4A9EFF;font-size:11px;font-weight:600;">🔀 option</span>':(exoOrig.options?.length?` <span style="color:#4A9EFF;font-size:11px;font-weight:600;">🔀${exoOrig.options.length}</span>`:'')}</div>
                   ${isWod?'':`<div class="seance-exo-params">${paramsText}${exo.tempo?' · Tempo '+exo.tempo:''}${exo.recup?' · récup='+exo.recup:''}</div>
                   ${halteroComplexDisplayHTMLP(exo)}
-                  ${isMaxReps?'':'<div class="seance-charge">'+reco+'</div>'}
+                  ${isMaxReps?'':'<div class="seance-charge">À mettre : '+reco+'</div>'}
                   ${exo.comment?`<div class="seance-exo-comment">💬 ${exo.comment}</div>`:''}`}
                 </div>`}
                 ${isWod?'':dropSetDisplayHTMLP(exo)}
                 ${isWod?'':backoffSetDisplayHTMLP(exo)}
               `
+
+              const lastLoadDetails = creerDetailDerniereChargeJoueur(historiqueExo)
+              if (lastLoadDetails) eEl.querySelector('div[style*="flex:1"]').appendChild(lastLoadDetails)
 
               if(exo.isEnergetique&&!isWod){
                 // Pas de saisie de charge pour les exos énergétiques intégrés
