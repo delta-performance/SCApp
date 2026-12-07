@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+  <script>
+    try {
+      if (localStorage.getItem('sca-player-theme') === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    } catch (e) {}
+  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SCA Albi — Joueur</title>
@@ -426,6 +433,213 @@
     @keyframes dailyNotificationIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
     #bonus-player-body-chart .body-chart-container{padding:0!important;width:100%!important;height:100%!important}#bonus-player-body-chart .body-chart-svg{height:250px!important;width:auto!important;max-height:250px!important;max-width:100%!important}
     .bonus-player-point{transform:translate(-50%,-50%);width:28px;height:28px;padding:0;border-radius:50%;border:2px solid #E24B4A;background:#E24B4A;color:#fff;box-shadow:0 0 12px #E24B4A99;font-size:16px;line-height:1;cursor:pointer}.bonus-player-point.active{background:#fff;color:#E24B4A;border-color:#fff}
+
+    /* Thème clair : activable et désactivable depuis l'en-tête. */
+    [data-theme="light"] { color-scheme: light; }
+    [data-theme="light"] body { background: #f3f4f6 !important; color: #20242a !important; }
+    [data-theme="light"] .header { background: #fff !important; box-shadow: 0 2px 12px #15223812; }
+    [data-theme="light"] .header-sub,
+    [data-theme="light"] .screen-sub,
+    [data-theme="light"] .joueur-item-poste,
+    [data-theme="light"] .player-big-poste,
+    [data-theme="light"] .menu-sub,
+    [data-theme="light"] .tap-info,
+    [data-theme="light"] .gps-kpi-label,
+    [data-theme="light"] .gps-kpi-unit,
+    [data-theme="light"] .gps-hero-label,
+    [data-theme="light"] .gps-hero-sub,
+    [data-theme="light"] .gps-chart-title,
+    [data-theme="light"] .gps-bar-nom,
+    [data-theme="light"] .empty-msg,
+    [data-theme="light"] .recap-pill-sub,
+    [data-theme="light"] .recap-pill-arrow,
+    [data-theme="light"] .perf-metric-unit,
+    [data-theme="light"] .perf-metric-empty,
+    [data-theme="light"] .serie-lbl,
+    [data-theme="light"] .serie-pre,
+    [data-theme="light"] .day-event-desc,
+    [data-theme="light"] .timeline-hour-label { color: #687386 !important; }
+    [data-theme="light"] .section-title,
+    [data-theme="light"] .planning-jour-titre,
+    [data-theme="light"] .day-pill-num,
+    [data-theme="light"] .tl-event-title,
+    [data-theme="light"] .day-detail-title,
+    [data-theme="light"] .day-event-title,
+    [data-theme="light"] .perf-metric-name,
+    [data-theme="light"] .recap-pill-label { color: #20242a !important; }
+    [data-theme="light"] .search-box input,
+    [data-theme="light"] .joueur-item,
+    [data-theme="light"] .player-header,
+    [data-theme="light"] .menu-card,
+    [data-theme="light"] .wellness-card,
+    [data-theme="light"] .seance-bloc,
+    [data-theme="light"] .event-pill,
+    [data-theme="light"] .gps-kpi,
+    [data-theme="light"] .gps-hero,
+    [data-theme="light"] .gps-chart-card,
+    [data-theme="light"] .recap-week,
+    [data-theme="light"] .recap-pill,
+    [data-theme="light"] .view-toggle,
+    [data-theme="light"] .day-pill,
+    [data-theme="light"] .week-swipe-outer,
+    [data-theme="light"] .week-overview-outer,
+    [data-theme="light"] .ov-time-col,
+    [data-theme="light"] .day-detail-sheet,
+    [data-theme="light"] .sleep-modal-inner,
+    [data-theme="light"] .perf-tab,
+    [data-theme="light"] .nrg-timer-card,
+    [data-theme="light"] .player-wod-timer,
+    [data-theme="light"] .daily-notification,
+    [data-theme="light"] .recovery-option,
+    [data-theme="light"] .serie-box,
+    [data-theme="light"] .seance-exo-comment,
+    [data-theme="light"] .seance-bloc-comment,
+    [data-theme="light"] .rpe-comment,
+    [data-theme="light"] .sleep-wheel,
+    [data-theme="light"] .perf-metric-card {
+      background-color: #fff !important;
+      border-color: #d9dee7 !important;
+      color: #20242a !important;
+    }
+    [data-theme="light"] .seance-bloc-header,
+    [data-theme="light"] .seance-exo-comment,
+    [data-theme="light"] .seance-bloc-comment { background-color: #f3f5f8 !important; }
+    [data-theme="light"] .day-event-card { background: #fff !important; }
+    [data-theme="light"] .day-detail-header,
+    [data-theme="light"] .perf-history { border-color: #d9dee7 !important; }
+    [data-theme="light"] .progress-wrap,
+    [data-theme="light"] .perf-bar-bg { background: #e3e7ed !important; }
+    [data-theme="light"] .timeline-grid-line { border-color: #e3e7ed !important; }
+    [data-theme="light"] .timeline-grid-line.half { border-color: #edf0f4 !important; }
+    [data-theme="light"] .gps-table td { border-color: #e3e7ed !important; }
+    [data-theme="light"] .gps-table tr:hover td { background: #f3f5f8 !important; }
+    [data-theme="light"] .sleep-badge { background: #eef1f5 !important; color: #20242a !important; }
+    [data-theme="light"] .scale-btn,
+    [data-theme="light"] .sleep-input,
+    [data-theme="light"] .serie-box,
+    [data-theme="light"] .sleep-wheel { background-color: #f5f6f8 !important; color: #20242a !important; }
+    [data-theme="light"] .switch-container { background: #f3f5f8 !important; border-color: #d9dee7 !important; }
+    [data-theme="light"] .day-pill.selected .day-pill-name,
+    [data-theme="light"] .day-pill.selected .day-pill-num,
+    [data-theme="light"] .day-pill.selected.today-pill .day-pill-num,
+    [data-theme="light"] .view-toggle-btn.active,
+    [data-theme="light"] .perf-tab.active { color: #20242a !important; }
+    [data-theme="light"] .change-btn,
+    [data-theme="light"] .back-btn,
+    [data-theme="light"] .day-detail-close,
+    [data-theme="light"] .btn-nav-week { color: #596579 !important; border-color: #d9dee7 !important; }
+    [data-theme="light"] input,
+    [data-theme="light"] textarea,
+    [data-theme="light"] select { color-scheme: light; }
+    [data-theme="light"] input::placeholder,
+    [data-theme="light"] textarea::placeholder { color: #7b8493 !important; opacity: 1; }
+    [data-theme="light"] .day-detail-sheet[style*="background"],
+    [data-theme="light"] [style*="background:#0d0d0d"],
+    [data-theme="light"] [style*="background: #0d0d0d"],
+    [data-theme="light"] [style*="background:#0f0f0f"],
+    [data-theme="light"] [style*="background: #0f0f0f"],
+    [data-theme="light"] [style*="background:#111"],
+    [data-theme="light"] [style*="background: #111"],
+    [data-theme="light"] [style*="background:#0c1722"],
+    [data-theme="light"] [style*="background: #0c1722"],
+    [data-theme="light"] [style*="background:#141414"],
+    [data-theme="light"] [style*="background: #141414"],
+    [data-theme="light"] [style*="background:#1a1a1a"],
+    [data-theme="light"] [style*="background: #1a1a1a"],
+    [data-theme="light"] [style*="background:#1e1e1e"],
+    [data-theme="light"] [style*="background: #1e1e1e"],
+    [data-theme="light"] [style*="background:#222"] {
+      background: #fff !important;
+      border-color: #d9dee7 !important;
+    }
+    [data-theme="light"] .player-wod-timer { background: #f1f6fb !important; }
+    [data-theme="light"] .player-wod-timer-head { color: #49647d !important; }
+    [data-theme="light"] .player-wod-timer-head strong { color: #20242a !important; }
+    [data-theme="light"] .player-wod-timer-meta { color: #687386 !important; }
+    [data-theme="light"] .player-wod-timer-actions button { background: #eaf1f8 !important; color: #29445e !important; border-color: #cbd8e5 !important; }
+    [data-theme="light"] .player-wod-timer-actions button:first-child { color: #13714e !important; }
+    [data-theme="light"] .nrg-exo-timer,
+    [data-theme="light"] .nrg-exo-timer-series-block,
+    [data-theme="light"] .nrg-exo-timer-config,
+    [data-theme="light"] .rpe-card { background: #fff !important; border-color: #d9dee7 !important; }
+    [data-theme="light"] .nrg-exo-timer-series-label,
+    [data-theme="light"] .nrg-exo-timer-meta,
+    [data-theme="light"] .nrg-exo-timer-config,
+    [data-theme="light"] .sleep-wheel-label,
+    [data-theme="light"] .pinch-hint { color: #687386 !important; }
+    [data-theme="light"] .ov-day-header { background: #f3f5f8 !important; color: #596579 !important; border-color: #d9dee7 !important; }
+    [data-theme="light"] .day-detail-empty { color: #687386 !important; }
+    [data-theme="light"] .day-event-time,
+    [data-theme="light"] .day-event-lieu,
+    [data-theme="light"] .perf-compare-label,
+    [data-theme="light"] .perf-std-value,
+    [data-theme="light"] .perf-history-title,
+    [data-theme="light"] .perf-history-date,
+    [data-theme="light"] .perf-compare-text { color: #687386 !important; }
+    [data-theme="light"] .perf-history-row { color: #3c4655 !important; border-color: #e3e7ed !important; }
+    [data-theme="light"] .nrg-timer-btn.reset,
+    [data-theme="light"] .nrg-exo-timer-btn.reset,
+    [data-theme="light"] .nrg-exo-timer-btn.prev { background: #eef1f5 !important; color: #596579 !important; border-color: #d9dee7 !important; }
+    [data-theme="light"] .planning-week-label,
+    [data-theme="light"] .header-title,
+    [data-theme="light"] .wellness-card-title,
+    [data-theme="light"] .rpe-card-title,
+    [data-theme="light"] .seance-bloc-header,
+    [data-theme="light"] .sleep-modal-title,
+    [data-theme="light"] .sleep-wheel-sep,
+    [data-theme="light"] .perf-category-title,
+    [data-theme="light"] .daily-notification-title,
+    [data-theme="light"] .day-pill.today-pill .day-pill-num { color: #8a6900 !important; }
+    [data-theme="light"] .planning-jour-titre.today,
+    [data-theme="light"] .tap-chrono,
+    [data-theme="light"] .recovery-option-points,
+    [data-theme="light"] .seance-charge,
+    [data-theme="light"] .serie-inp,
+    [data-theme="light"] .perf-metric-value,
+    [data-theme="light"] .nrg-timer-display,
+    [data-theme="light"] .nrg-exo-timer-count,
+    [data-theme="light"] .bonus-session-divider { color: #8a6900 !important; }
+    [data-theme="light"] .seance-bloc.bonus-session > .seance-bloc-header { background: #eef7f1 !important; color: #13714e !important; border-color: #cce5d5 !important; }
+    [data-theme="light"] .seance-bonus-badge { background: #e5f4eb !important; border-color: #b8dfc8 !important; color: #13714e !important; }
+    [data-theme="light"] .sleep-badge.ok { color: #13714e !important; }
+    [data-theme="light"] .sleep-badge.warn { color: #9a5b00 !important; }
+    [data-theme="light"] .sleep-badge.alert,
+    [data-theme="light"] .tap-chrono.urgent { color: #c73535 !important; }
+    [data-theme="light"] .player-big-avatar { color: #8a6900 !important; }
+    [data-theme="light"] .nrg-timer-display.urgent,
+    [data-theme="light"] .nrg-exo-timer-count.urgent { color: #c73535 !important; }
+    [data-theme="light"] .nrg-timer-display.done,
+    [data-theme="light"] .nrg-exo-timer-count.done { color: #13714e !important; }
+    [data-theme="light"] [style*="color:#fff"],
+    [data-theme="light"] [style*="color: #fff"],
+    [data-theme="light"] [style*="color:#ffffff"],
+    [data-theme="light"] [style*="color: #ffffff"],
+    [data-theme="light"] [style*="color:#ccc"],
+    [data-theme="light"] [style*="color: #ccc"],
+    [data-theme="light"] [style*="color:#ddd"],
+    [data-theme="light"] [style*="color: #ddd"] { color: #20242a !important; }
+    [data-theme="light"] [style*="color:#555"],
+    [data-theme="light"] [style*="color: #555"],
+    [data-theme="light"] [style*="color:#444"],
+    [data-theme="light"] [style*="color: #444"],
+    [data-theme="light"] [style*="color:#333"],
+    [data-theme="light"] [style*="color: #333"] { color: #687386 !important; }
+    .theme-toggle {
+      flex: 0 0 auto;
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: inherit;
+      font-size: 15px;
+      line-height: 1;
+      opacity: .65;
+      cursor: pointer;
+      transition: opacity .15s, background .15s;
+    }
+    .theme-toggle:hover,
+    .theme-toggle:focus-visible { opacity: 1; background: #8882; outline: none; }
   </style>
   <link rel="manifest" href="./manifest.json?v=20260714">
   <meta name="theme-color" content="#FECC00">
@@ -536,6 +750,7 @@
       </div>
       <div class="header-sub" id="header-date"></div>
     </div>
+    <button class="theme-toggle" id="theme-toggle" type="button" onclick="togglePlayerTheme()" aria-label="Passer au thème clair" title="Passer au thème clair">☀️</button>
   </div>
 
   <div class="container">
@@ -2557,7 +2772,9 @@
       const baseCount=drop.variableSeries?(drop.seriesData?.length||drop.nbSets||1):(drop.nbSets||2)
       const bonusPlan=(drop.bonusSeriesData||[]).map((series,index)=>`⭐ Bonus D${baseCount+index+1}: ${drop.maxReps?'MAX REPS':`${crossTextEscP(series.reps??drop.nbReps??8)}${unitFor(drop.repsMode)}`} @ ${crossTextEscP(series.intensity??drop.pct??70)}%`).join(' · ')
       const clusterInfo=drop.variableSeries&&clusterParts?` · cluster ${clusterParts}`:''
-      return `<div class="seance-exo-params" style="color:#E9A23B;"><b style="display:inline-block;padding:1px 5px;border:1px solid #E9A23B;border-radius:4px;">D</b> ${plan}${bonusPlan?`<div style="color:#1D9E75;margin-top:2px;">${bonusPlan}</div>`:''}${clusterInfo}${drop.clusterRest?' · cluster repos '+crossTextEscP(drop.clusterRest):''}</div>`
+      const variant=String(drop.variantExercise||'').trim()
+      const variantLabel=variant?` · Drop vers ${crossTextEscP(variant)}`:''
+      return `<div class="seance-exo-params" style="color:#E9A23B;"><b style="display:inline-block;padding:1px 5px;border:1px solid #E9A23B;border-radius:4px;">D</b> ${plan}${variantLabel}${bonusPlan?`<div style="color:#1D9E75;margin-top:2px;">${bonusPlan}</div>`:''}${clusterInfo}${drop.clusterRest?' · cluster repos '+crossTextEscP(drop.clusterRest):''}</div>`
     }
     function backoffSetDisplayHTMLP(exo){
       const backoff=exo?.backoffSet
@@ -3373,7 +3590,7 @@
         const hint=document.createElement('div')
         hint.className='serie-pre'
         hint.textContent=target!=null?`${target} kg · plateau`:'Charge de référence du Top Set'
-        if(backoff.maxReps){
+        if(backoff.maxReps||isBonus){
           const repsKey=`${base}_backoff_reps_s${number}`
           const repsInput=document.createElement('input')
           repsInput.className='serie-inp backoff-set-reps-input'
@@ -4585,14 +4802,15 @@
                   const repsUnit=drop.repsMode==='time'?'s':drop.repsMode==='meters'?'m':' reps'
                   const cluster=Array.isArray(drop.clusterSplit)&&drop.clusterSplit.length>1?` · C${drop.clusterSplit.map(part=>part.value).join('+')}`:''
                   const prescribed=drop.maxReps?`MAX REPS${cluster}`:`${seriesData?.reps??drop.nbReps??8}${repsUnit}${cluster}`
+                  const variantLabel=String(drop.variantExercise||'').trim()
                   const box=document.createElement('div')
                   box.className='serie-box'
                   box.style.borderColor='#E9A23B55'
                   const label=document.createElement('div')
                   label.className='serie-lbl'
                   label.style.color='#E9A23B'
-                  label.textContent=`${isBonusDrop?'⭐ Bonus ':''}D${d} · ${prescribed} · ${dropPct}%`
-                  if(drop.maxReps){
+                  label.textContent=`${isBonusDrop?'⭐ Bonus ':''}D${d} · ${prescribed} · ${dropPct}%${variantLabel?` · ${variantLabel}`:''}`
+                  if(drop.maxReps||isBonusDrop){
                     const repsKey=`${base}_drop_reps_s${d}`
                     const repsInput=document.createElement('input')
                     repsInput.className='serie-inp drop-set-reps-input'
@@ -6357,6 +6575,11 @@
       const header=document.createElement('div')
       header.style.cssText='display:flex;align-items:center;gap:6px;margin-bottom:7px;color:#1D9E75;font-size:11px;font-weight:800;'
       header.innerHTML=`<span>⭐ SÉRIES BONUS</span><span style="font-size:9px;font-weight:500;color:#777;">facultatives${planned?` · ${planned} prévue${planned>1?'s':''}`:''}</span>`
+      const countStatus=document.createElement('span')
+      countStatus.style.cssText='margin-left:auto;font-size:9px;font-weight:600;color:#777;'
+      const updateCountStatus=()=>{countStatus.textContent=`${count} série${count>1?'s':''}`}
+      updateCountStatus()
+      header.appendChild(countStatus)
       const grid=document.createElement('div')
       grid.className='series-grid'
       const addButton=document.createElement('button')
@@ -6383,25 +6606,34 @@
           const predictedLoad=prescription&&exo&&!maxReps
             ?labelChargeRecoForSerie(exo,{reps:prescription.reps??nbReps,intensity:prescription.intensity??intensity})
             :''
+          const repsKey=`${base}_bonus_reps_s${number}`
+          const repsInput=document.createElement('input')
+          repsInput.className='serie-inp bonus-set-reps-input'
+          repsInput.type='number';repsInput.min='0';repsInput.step='1';repsInput.inputMode='numeric'
+          repsInput.placeholder='Reps réalisées'
+          repsInput.value=chargesReelles[repsKey]??''
+          repsInput.setAttribute('aria-label',`Série bonus ${number}, répétitions réalisées`)
+          repsInput.onchange=()=>window.sauverSerieBonusJoueur(seanceId,repsKey,countKey,joueurId,repsInput.value,repsInput,true)
           const input=document.createElement('input')
-          input.className='serie-inp'
-          input.type='number';input.min='0';input.step=maxReps?'1':'0.5';input.inputMode='decimal'
-          input.placeholder=maxReps?'Reps réalisées':predictedLoad||'Charge / résultat'
+          input.className='serie-inp bonus-set-load-input'
+          input.type='number';input.min='0';input.step='0.5';input.inputMode='decimal'
+          input.placeholder=predictedLoad||'Charge réalisée (kg)'
           input.value=chargesReelles[key]??''
-          input.setAttribute('aria-label',`Série bonus ${number}, ${maxReps?'répétitions':'charge ou résultat'} réalisé`)
+          input.setAttribute('aria-label',`Série bonus ${number}, charge réalisée`)
           input.onchange=()=>window.sauverSerieBonusJoueur(seanceId,key,countKey,joueurId,input.value,input)
           if(predictedLoad){
             const hint=document.createElement('div')
             hint.className='serie-pre'
             hint.textContent=`Charge prévue : ${predictedLoad}`
-            box.append(label,input,hint)
-          }else box.append(label,input)
+            box.append(label,repsInput,input,hint)
+          }else box.append(label,repsInput,input)
           grid.appendChild(box)
         }
       }
       addButton.onclick=async()=>{
         count++
         chargesReelles[countKey]=String(count)
+        updateCountStatus()
         renderMissing()
         addButton.disabled=true
         try{
@@ -6415,9 +6647,9 @@
       container.appendChild(section)
     }
 
-    window.sauverSerieBonusJoueur=async function(seanceId,clef,countKey,joueurId,val,input){
+    window.sauverSerieBonusJoueur=async function(seanceId,clef,countKey,joueurId,val,input,integer=false){
       const value=String(val??'').replace(',','.').trim()
-      if(value&&(!Number.isFinite(Number(value))||Number(value)<0))return
+      if(value&&(!Number.isFinite(Number(value))||Number(value)<0||(integer&&!Number.isInteger(Number(value)))))return
       chargesReelles[clef]=value
       if(input)input.style.color=value?'#1D9E75':''
       try{
@@ -12339,6 +12571,33 @@ function renderGPSStats(c, s, joueur, allJoueursData = [], planifsGPS = []) {
   </div>
 
   <script>
+    function togglePlayerTheme() {
+      const root = document.documentElement;
+      const isLight = root.getAttribute('data-theme') === 'light';
+      const nextTheme = isLight ? 'dark' : 'light';
+      root.toggleAttribute('data-theme', nextTheme === 'light');
+      try { localStorage.setItem('sca-player-theme', nextTheme); } catch (e) {}
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (themeColor) themeColor.content = nextTheme === 'light' ? '#f3f4f6' : '#FECC00';
+      const button = document.getElementById('theme-toggle');
+      if (button) {
+        button.textContent = nextTheme === 'light' ? '🌙' : '☀️';
+        button.setAttribute('aria-label', nextTheme === 'light' ? 'Passer au thème sombre' : 'Passer au thème clair');
+        button.title = nextTheme === 'light' ? 'Passer au thème sombre' : 'Passer au thème clair';
+      }
+    }
+    (function initPlayerThemeButton() {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      const button = document.getElementById('theme-toggle');
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (themeColor && isLight) themeColor.content = '#f3f4f6';
+      if (button && isLight) {
+        button.textContent = '🌙';
+        button.setAttribute('aria-label', 'Passer au thème sombre');
+        button.title = 'Passer au thème sombre';
+      }
+    })();
+
     // Ouvre le sélecteur de date natif au clic dans n'importe quel input type="date"
     document.addEventListener('click', function (e) {
       const input = e.target.closest('input[type="date"]');
