@@ -2554,8 +2554,10 @@
       const plan=drop.variableSeries&&drop.seriesData?.length
         ? drop.seriesData.map((series,index)=>`D${index+1}: ${drop.maxReps?'MAX REPS':`${crossTextEscP(series.reps??drop.nbReps??8)}${unitFor(drop.repsMode)}`} @ ${crossTextEscP(series.intensity??drop.pct??70)}%`).join(' · ')
         : `${crossTextEscP(drop.nbSets||2)}×${reps} · ${crossTextEscP(drop.pct||70)}% de la charge précédente`
+      const baseCount=drop.variableSeries?(drop.seriesData?.length||drop.nbSets||1):(drop.nbSets||2)
+      const bonusPlan=(drop.bonusSeriesData||[]).map((series,index)=>`⭐ Bonus D${baseCount+index+1}: ${drop.maxReps?'MAX REPS':`${crossTextEscP(series.reps??drop.nbReps??8)}${unitFor(drop.repsMode)}`} @ ${crossTextEscP(series.intensity??drop.pct??70)}%`).join(' · ')
       const clusterInfo=drop.variableSeries&&clusterParts?` · cluster ${clusterParts}`:''
-      return `<div class="seance-exo-params" style="color:#E9A23B;"><b style="display:inline-block;padding:1px 5px;border:1px solid #E9A23B;border-radius:4px;">D</b> ${plan}${clusterInfo}${drop.clusterRest?' · cluster repos '+crossTextEscP(drop.clusterRest):''}</div>`
+      return `<div class="seance-exo-params" style="color:#E9A23B;"><b style="display:inline-block;padding:1px 5px;border:1px solid #E9A23B;border-radius:4px;">D</b> ${plan}${bonusPlan?`<div style="color:#1D9E75;margin-top:2px;">${bonusPlan}</div>`:''}${clusterInfo}${drop.clusterRest?' · cluster repos '+crossTextEscP(drop.clusterRest):''}</div>`
     }
     function backoffSetDisplayHTMLP(exo){
       const backoff=exo?.backoffSet
@@ -2567,8 +2569,10 @@
       const plan=backoff.variableSeries&&backoff.seriesData?.length
         ?backoff.seriesData.map((serie,index)=>`B${index+1}: ${backoff.maxReps?'MAX REPS':`${crossTextEscP(serie.reps??backoff.nbReps??8)}${unit}`} @ ${crossTextEscP(serie.intensity??backoff.pct??80)}%`).join(' · ')
         :`${crossTextEscP(backoff.nbSets||3)}×${reps} · ${crossTextEscP(backoff.pct||80)}% du Top Set (plateau)`
+      const baseCount=backoff.variableSeries?(backoff.seriesData?.length||backoff.nbSets||1):(backoff.nbSets||3)
+      const bonusPlan=(backoff.bonusSeriesData||[]).map((serie,index)=>`⭐ Bonus B${baseCount+index+1}: ${backoff.maxReps?'MAX REPS':`${crossTextEscP(serie.reps??backoff.nbReps??8)}${unit}`} @ ${crossTextEscP(serie.intensity??backoff.pct??80)}%`).join(' · ')
       const clusterInfo=backoff.variableSeries&&clusterParts?` · cluster ${clusterParts}`:''
-      return `<div class="seance-exo-params" style="color:#79B8FF;"><b style="display:inline-block;padding:1px 5px;border:1px solid #79B8FF;border-radius:4px;">B</b> ${plan}${clusterInfo}${backoff.clusterRest?' · cluster repos '+crossTextEscP(backoff.clusterRest):''}</div>`
+      return `<div class="seance-exo-params" style="color:#79B8FF;"><b style="display:inline-block;padding:1px 5px;border:1px solid #79B8FF;border-radius:4px;">B</b> ${plan}${bonusPlan?`<div style="color:#1D9E75;margin-top:2px;">${bonusPlan}</div>`:''}${clusterInfo}${backoff.clusterRest?' · cluster repos '+crossTextEscP(backoff.clusterRest):''}</div>`
     }
     function playerExerciseTimeRange(groupe,exo){
       const exercises=groupe?.exercices||[]
@@ -3276,11 +3280,13 @@
         }catch(error){console.warn('[Joueur] Écoute chrono CrossTraining indisponible:',error)}
       })
     }
-    function chargePrediteTopSetP(exo){
+    function chargePrediteTopSetP(exo,fallbackLoad=null,serieIndex=null){
       if(!exo)return null
+      const fallback=parseFloat(String(fallbackLoad??'').replace(',','.'))
+      if(exo.maxReps&&Number.isFinite(fallback)&&fallback>0)return fallback
       const lastIndex=Math.max(0,(Number(exo.nbSets)||1)-1)
       const serie=exo.variableSeries&&Array.isArray(exo.seriesData)
-        ?exo.seriesData[Math.min(lastIndex,exo.seriesData.length-1)]
+        ?exo.seriesData[Math.min(serieIndex==null?lastIndex:Math.max(0,serieIndex),exo.seriesData.length-1)]
         :null
       const label=labelChargeReco(Object.assign({},exo,{
         rpe:serie?.intensity??exo.rpe,
@@ -3292,12 +3298,14 @@
       const charge=text.match(/(\d+(?:\.\d+)?)\s*kg/i)
       if(charge)return Number(charge[1])
       if(/^PDC$/i.test(text.trim())&&Number(poidsJoueur)>0)return Number(poidsJoueur)
-      return null
+      return Number.isFinite(fallback)&&fallback>0?fallback:null
     }
     function actualiserDropSetApercusP(base){
       const inputs=[...document.querySelectorAll('.drop-set-input')].filter(input=>input.dataset.dropBase===base).sort((a,b)=>Number(a.dataset.dropIndex)-Number(b.dataset.dropIndex))
       if(!inputs.length)return
-      let previous=parseFloat(chargesReelles[`${base}_s${inputs[0].dataset.mainSets||1}`]??chargesReelles[base])
+      let previous=inputs[0].dataset.topIsMaxReps==='true'
+        ?parseFloat(chargesReelles[`${base}_maxreps_load_s${inputs[0].dataset.mainSets||1}`])
+        :parseFloat(chargesReelles[`${base}_s${inputs[0].dataset.mainSets||1}`]??chargesReelles[base])
       if(!Number.isFinite(previous))previous=parseFloat(inputs[0].dataset.topPredicted)
       if(!Number.isFinite(previous))previous=null
       inputs.forEach(input=>{
@@ -3313,7 +3321,9 @@
     function actualiserBackoffSetApercusP(base){
       const inputs=[...document.querySelectorAll('.backoff-set-input')].filter(input=>input.dataset.backoffBase===base)
       if(!inputs.length)return
-      const top=parseFloat(chargesReelles[`${base}_s${inputs[0].dataset.mainSets||1}`]??chargesReelles[base])
+      const top=inputs[0].dataset.topIsMaxReps==='true'
+        ?parseFloat(chargesReelles[`${base}_maxreps_load_s${inputs[0].dataset.mainSets||1}`])
+        :parseFloat(chargesReelles[`${base}_s${inputs[0].dataset.mainSets||1}`]??chargesReelles[base])
       const topCharge=Number.isFinite(top)?top:parseFloat(inputs[0].dataset.topPredicted)
       inputs.forEach(input=>{
         const target=Number.isFinite(topCharge)?Math.round(topCharge*(Number(input.dataset.backoffPct||80)/100)*2)/2:null
@@ -3322,20 +3332,25 @@
         if(hint)hint.textContent=target!=null?`${target} kg · plateau`:'Charge de référence du Top Set'
       })
     }
-    function makePlayerBackoffSetControls(exo,bloc,groupe,joueurId,seanceId){
+    function makePlayerBackoffSetControls(exo,bloc,groupe,joueurId,seanceId,fallbackTopLoad=null){
       const backoff=exo?.backoffSet
       if(!backoff)return null
       const base=`${seanceId}_${bloc.id}_${groupe.id}_${exo.id}_${joueurId}`
-      const predictedTop=chargePrediteTopSetP(exo)
-      const storedTop=parseFloat(chargesReelles[`${base}_s${exo.nbSets||1}`]??chargesReelles[base])
+      const predictedTop=chargePrediteTopSetP(exo,fallbackTopLoad)
+      const storedTop=exo.maxReps
+        ?parseFloat(chargesReelles[`${base}_maxreps_load_s${exo.nbSets||1}`])
+        :parseFloat(chargesReelles[`${base}_s${exo.nbSets||1}`]??chargesReelles[base])
       const top=Number.isFinite(storedTop)?storedTop:predictedTop
-      const count=backoff.variableSeries?(backoff.seriesData?.length||backoff.nbSets||1):(backoff.nbSets||3)
+      const baseCount=backoff.variableSeries?(backoff.seriesData?.length||backoff.nbSets||1):(backoff.nbSets||3)
+      const bonusSeries=Array.isArray(backoff.bonusSeriesData)?backoff.bonusSeriesData:[]
+      const count=baseCount+bonusSeries.length
       const wrap=document.createElement('div')
       wrap.className='series-grid'
       wrap.style.marginTop='7px'
       for(let index=0;index<count;index++){
         const number=index+1
-        const series=backoff.variableSeries?backoff.seriesData?.[index]:null
+        const isBonus=index>=baseCount
+        const series=isBonus?bonusSeries[index-baseCount]:(backoff.variableSeries?backoff.seriesData?.[index]:null)
         const pct=Number(series?.intensity??backoff.pct??80)
         const target=Number.isFinite(top)?Math.round(top*pct/100*2)/2:null
         const key=`${base}_backoff_s${number}`
@@ -3348,12 +3363,12 @@
         const label=document.createElement('div')
         label.className='serie-lbl'
         label.style.color='#79B8FF'
-        label.textContent=`B${number} · ${backoff.maxReps?'MAX REPS':`${reps} reps`}${cluster} · ${pct}% plateau`
+        label.textContent=`${isBonus?'⭐ Bonus ':''}B${number} · ${backoff.maxReps?'MAX REPS':`${reps} reps`}${cluster} · ${pct}% plateau`
         const input=document.createElement('input')
         input.className='serie-inp backoff-set-input'
         input.type='number';input.step='0.5';input.inputMode='decimal';input.value=actual
         input.placeholder=target!=null?`${target} kg (plateau)`:'kg (plateau)'
-        Object.assign(input.dataset,{backoffBase:base,backoffIndex:String(number),backoffPct:String(pct),backoffKey:key,chargeKey:key,mainSets:String(exo.nbSets||1),topPredicted:predictedTop==null?'':String(predictedTop)})
+        Object.assign(input.dataset,{backoffBase:base,backoffIndex:String(number),backoffPct:String(pct),backoffKey:key,chargeKey:key,mainSets:String(exo.nbSets||1),topIsMaxReps:String(!!exo.maxReps),topPredicted:predictedTop==null?'':String(predictedTop)})
         input.onchange=()=>window.sauverBackoffSet(seanceId,key,joueurId,input.value,input)
         const hint=document.createElement('div')
         hint.className='serie-pre'
@@ -3367,7 +3382,12 @@
           repsInput.placeholder='Reps réalisées'
           repsInput.setAttribute('aria-label',`Back-off Set ${number} répétitions réalisées`)
           repsInput.onchange=()=>window.sauverBackoffSetReps(seanceId,repsKey,joueurId,repsInput.value,repsInput)
-          box.append(label,repsInput,input,hint)
+          const chargeLabel=document.createElement('div')
+          chargeLabel.className='serie-pre'
+          chargeLabel.textContent='Charge utilisée (kg)'
+          chargeLabel.style.cssText='font-size:9px;color:#79B8FF;margin-top:4px;'
+          input.setAttribute('aria-label',`Back-off Set ${number} charge réalisée en kg`)
+          box.append(label,repsInput,chargeLabel,input,hint)
         }else box.append(label,input,hint)
         wrap.appendChild(box)
       }
@@ -4138,9 +4158,11 @@
 
       // Chargement à la demande des données nécessaires à Ma Séance
       try{
-        if(!Object.keys(ratios).length){
+        try {
           const rSnap=await getDoc(doc(db,'config','ratios'))
-          if(rSnap.exists()) ratios=rSnap.data()
+          ratios=rSnap.exists()?rSnap.data():{}
+        } catch(error) {
+          console.warn('[Joueur] Ratios de charge indisponibles:', error)
         }
         if(!exercicesList.length){
           const eSnap=await getDoc(doc(db,'config','exercices'))
@@ -4395,6 +4417,7 @@
               const broadJump=isBroadJump(exo.exercice)
               const keiser=isKeiserExercice(exo.exercice)
               const historiqueExo = derniereChargeExerciceJoueur(exo.exercice, sa.date || '', historiqueSeances, chargesHistorique, joueurActif.id)
+              const chargeMaxReps=isMaxReps?chargePrediteTopSetP(exo,historiqueExo?.chargeCible):null
               let reco=isMaxReps?'Max reps':broadJump?'cm':labelChargeReco(exo)
               const traction=isTraction(exo.exercice)
               if (historiqueExo && !isMaxReps && !broadJump && !keiser && !traction && !/(kg|w|pdc)/i.test(reco)) {
@@ -4430,7 +4453,9 @@
                   <div class="seance-exo-nom">${exo.isSuperset?'↳ ':''}${megaLabel||''}. ${playerExerciseDisplayNameP(exo)}${optRes.isOption?' <span style="color:#4A9EFF;font-size:11px;font-weight:600;">🔀 option</span>':(exoOrig.options?.length?` <span style="color:#4A9EFF;font-size:11px;font-weight:600;">🔀${exoOrig.options.length}</span>`:'')}</div>
                   ${isWod?'':`<div class="seance-exo-params">${paramsText}${exo.tempo?' · Tempo '+exo.tempo:''}${exo.recup?' · récup='+exo.recup:''}</div>
                   ${halteroComplexDisplayHTMLP(exo)}
-                  ${isMaxReps?'':'<div class="seance-charge">À mettre : '+reco+'</div>'}
+                  ${isMaxReps
+                    ? `<div class="seance-charge">${chargeMaxReps!=null?`Charge cible MAX REPS : ${chargeMaxReps} kg`:'Charge à définir pour MAX REPS'}</div>`
+                    : '<div class="seance-charge">À mettre : '+reco+'</div>'}
                   ${exo.comment?`<div class="seance-exo-comment">💬 ${exo.comment}</div>`:''}`}
                 </div>`}
                 ${isWod?'':dropSetDisplayHTMLP(exo)}
@@ -4453,9 +4478,27 @@
                   for(let s=1;s<=(exo.nbSets||1);s++){
                     const clef=`${clefBase}_s${s}`
                     const value=chargesReelles[clef]??''
+                    const chargeSerie=chargePrediteTopSetP(exo,historiqueExo?.chargeCible,s-1)
+                    const loadKey=`${clefBase}_maxreps_load_s${s}`
+                    const loadValue=chargesReelles[loadKey]??''
                     const ckId='ck_'+Math.random().toString(36).slice(2)
                     const box=document.createElement('div');box.className='serie-box'
-                    box.innerHTML=`<div class="serie-lbl">Série ${s} · max reps</div><input class="serie-inp" type="number" min="0" step="1" inputmode="numeric" placeholder="reps" value="${value}" style="${value!==''?'color:#1D9E75':''}" data-charge-key="${clef}" data-exo="${exo.exercice}" data-date="${sa.date||''}" data-max-reps="true" onchange="sauverSerie('${sa.id}','${clef}','${joueurActif.id}',this.value,this,'${ckId}',null)" /><div class="serie-ok" id="${ckId}">${value!==''?'✓':''}</div>`
+                    box.innerHTML=`<div class="serie-lbl">Série ${s} · max reps</div><div class="serie-pre">${chargeSerie!=null?`Charge cible : ${chargeSerie} kg`:'Charge à définir'}</div><input class="serie-inp" type="number" min="0" step="1" inputmode="numeric" placeholder="reps" value="${value}" style="${value!==''?'color:#1D9E75':''}" data-charge-key="${clef}" data-exo="${exo.exercice}" data-date="${sa.date||''}" data-max-reps="true" onchange="sauverSerie('${sa.id}','${clef}','${joueurActif.id}',this.value,this,'${ckId}',null)" /><div class="serie-ok" id="${ckId}">${value!==''?'✓':''}</div>`
+                    const loadInput=document.createElement('input')
+                    loadInput.className='serie-inp max-reps-load-input'
+                    loadInput.type='number';loadInput.min='0';loadInput.step='0.5';loadInput.inputMode='decimal'
+                    loadInput.value=loadValue
+                    loadInput.placeholder=chargeSerie!=null?`${chargeSerie} kg`:'Charge kg'
+                    loadInput.setAttribute('aria-label',`Série ${s} charge réelle en kg`)
+                    loadInput.style.cssText='border-top:1px solid #2a2a2a;margin-top:4px;padding-top:4px;color:#79B8FF;'
+                    loadInput.onchange=()=>window.sauverMaxRepsChargeP(sa.id,loadKey,joueurActif.id,loadInput.value,loadInput)
+                    const loadLabel=document.createElement('div')
+                    loadLabel.className='serie-prescrit'
+                    loadLabel.textContent='Charge utilisée (kg)'
+                    loadLabel.style.color='#79B8FF'
+                    const status=box.querySelector('.serie-ok')
+                    box.insertBefore(loadLabel,status)
+                    box.insertBefore(loadInput,status)
                     gr.appendChild(box)
                   }
                 } else if(traction){
@@ -4523,15 +4566,20 @@
                 dropGrid.className='series-grid'
                 dropGrid.style.marginTop='7px'
                 const base=`${sa.id}_${bloc.id}_${gJ.id}_${exo.id}_${joueurActif.id}`
-                const predictedTop=chargePrediteTopSetP(exo)
-                const storedMain=parseFloat(chargesReelles[`${base}_s${exo.nbSets||1}`]??chargesReelles[base])
+                const predictedTop=chargePrediteTopSetP(exo,historiqueExo?.chargeCible)
+                const storedMain=exo.maxReps
+                  ?parseFloat(chargesReelles[`${base}_maxreps_load_s${exo.nbSets||1}`])
+                  :parseFloat(chargesReelles[`${base}_s${exo.nbSets||1}`]??chargesReelles[base])
                 const lastMain=Number.isFinite(storedMain)?storedMain:predictedTop
                 let previous=Number.isFinite(lastMain)?lastMain:null
-                const dropCount=drop.variableSeries?(drop.seriesData?.length||drop.nbSets||1):(drop.nbSets||2)
+                const dropBaseCount=drop.variableSeries?(drop.seriesData?.length||drop.nbSets||1):(drop.nbSets||2)
+                const dropBonusSeries=Array.isArray(drop.bonusSeriesData)?drop.bonusSeriesData:[]
+                const dropCount=dropBaseCount+dropBonusSeries.length
                 for(let d=1;d<=dropCount;d++){
                   const key=`${base}_drop_s${d}`
                   const actual=chargesReelles[key]||''
-                  const seriesData=drop.variableSeries?drop.seriesData?.[d-1]:null
+                  const isBonusDrop=d>dropBaseCount
+                  const seriesData=isBonusDrop?dropBonusSeries[d-dropBaseCount-1]:(drop.variableSeries?drop.seriesData?.[d-1]:null)
                   const dropPct=Number(seriesData?.intensity??drop.pct??70)
                   const target=previous!=null?Math.round(previous*(dropPct/100)*2)/2:null
                   const repsUnit=drop.repsMode==='time'?'s':drop.repsMode==='meters'?'m':' reps'
@@ -4543,7 +4591,7 @@
                   const label=document.createElement('div')
                   label.className='serie-lbl'
                   label.style.color='#E9A23B'
-                  label.textContent=`D${d} · ${prescribed} · ${dropPct}%`
+                  label.textContent=`${isBonusDrop?'⭐ Bonus ':''}D${d} · ${prescribed} · ${dropPct}%`
                   if(drop.maxReps){
                     const repsKey=`${base}_drop_reps_s${d}`
                     const repsInput=document.createElement('input')
@@ -4566,19 +4614,42 @@
                   input.dataset.dropKey=key
                   input.dataset.chargeKey=key
                   input.dataset.mainSets=String(exo.nbSets||1)
+                  input.dataset.topIsMaxReps=String(!!exo.maxReps)
                   input.dataset.topPredicted=predictedTop==null?'':String(predictedTop)
                   input.onchange=()=>window.sauverDropSet(sa.id,key,joueurActif.id,input.value,input)
                   const hint=document.createElement('div')
                   hint.className='serie-pre'
                   hint.textContent=target!=null?`${target} kg prévu`:'Saisis la charge du set précédent'
-                  box.append(input,hint)
+                  if(drop.maxReps){
+                    const chargeLabel=document.createElement('div')
+                    chargeLabel.className='serie-pre'
+                    chargeLabel.textContent='Charge utilisée (kg)'
+                    chargeLabel.style.cssText='font-size:9px;color:#E9A23B;margin-top:4px;'
+                    input.setAttribute('aria-label',`Drop Set ${d} charge réalisée en kg`)
+                    box.append(chargeLabel,input,hint)
+                  }else box.append(input,hint)
                   dropGrid.appendChild(box)
                   const actualNumber=parseFloat(actual)
                   previous=Number.isFinite(actualNumber)?actualNumber:target
                 }
                 eEl.querySelector('div[style*="flex:1"]')?.appendChild(dropGrid)
               }
-              const backoffControls=isWod?null:makePlayerBackoffSetControls(exo,bloc,gJ,joueurActif.id,sa.id)
+              if(!isWod&&!exo.isEnergetique){
+                const target=eEl.querySelector('div[style*="flex:1"]')
+                if(target)ajouterSeriesBonusJoueur(target,{
+                  base:`${sa.id}_${bloc.id}_${gJ.id}_${exo.id}_${joueurActif.id}`,
+                  seanceId:sa.id,
+                  joueurId:joueurActif.id,
+                  bonusSets:exo.bonusSets??exoOrig.bonusSets,
+                  bonusSeriesData:exo.bonusSeriesData??exoOrig.bonusSeriesData,
+                  nbReps:exo.nbReps,
+                  intensity:exo.rpe,
+                  intensityUnit:exo.intensityUnit||exo.intensityType||'RPE',
+                  exo,
+                  maxReps:isMaxReps
+                })
+              }
+              const backoffControls=isWod?null:makePlayerBackoffSetControls(exo,bloc,gJ,joueurActif.id,sa.id,historiqueExo?.chargeCible)
               if(backoffControls)eEl.querySelector('div[style*="flex:1"]')?.appendChild(backoffControls)
               bEl.appendChild(eEl)
             })
@@ -6275,6 +6346,89 @@
       // Le coach peut corriger manuellement le maxTestes depuis performances.html.
     }
 
+    function ajouterSeriesBonusJoueur(container,{base,seanceId,joueurId,bonusSets,bonusSeriesData=[],nbReps=8,intensity=7,intensityUnit='RPE',exo=null,maxReps=false}){
+      const plannedData=Array.isArray(bonusSeriesData)?bonusSeriesData:[]
+      const planned=Math.max(0,parseInt(bonusSets,10)||plannedData.length)
+      const countKey=`${base}_bonus_count`
+      let count=Math.max(planned,parseInt(chargesReelles[countKey],10)||0)
+      let rendered=0
+      const section=document.createElement('div')
+      section.style.cssText='margin-top:10px;padding:9px;border:1px solid #1D9E7555;border-radius:9px;background:#1D9E7509;'
+      const header=document.createElement('div')
+      header.style.cssText='display:flex;align-items:center;gap:6px;margin-bottom:7px;color:#1D9E75;font-size:11px;font-weight:800;'
+      header.innerHTML=`<span>⭐ SÉRIES BONUS</span><span style="font-size:9px;font-weight:500;color:#777;">facultatives${planned?` · ${planned} prévue${planned>1?'s':''}`:''}</span>`
+      const grid=document.createElement('div')
+      grid.className='series-grid'
+      const addButton=document.createElement('button')
+      addButton.type='button'
+      addButton.textContent='+ Ajouter une série bonus'
+      addButton.style.cssText='margin-top:7px;padding:7px 10px;border:1px dashed #1D9E7588;border-radius:7px;background:#1D9E7510;color:#1D9E75;font-size:11px;font-weight:700;cursor:pointer;'
+      const renderMissing=()=>{
+        while(rendered<count){
+          const number=++rendered
+          const key=`${base}_bonus_s${number}`
+          const box=document.createElement('div')
+          box.className='serie-box'
+          box.style.cssText='border-color:#1D9E7566;background:#1D9E7508;'
+          const label=document.createElement('div')
+          label.className='serie-lbl'
+          label.style.cssText='color:#1D9E75;font-weight:800;'
+          const prescription=number<=planned
+            ?(plannedData[number-1]||{reps:nbReps,intensity})
+            :null
+          const prescribedText=prescription
+            ?` · ${maxReps?'MAX REPS':`${prescription.reps??nbReps} reps`} @ ${prescription.intensity??intensity} ${intensityUnit}`
+            :' · saisie libre'
+          label.textContent=`⭐ ${number<=planned?'Bonus prévu':'Bonus ajouté'} · S${number}${prescribedText}`
+          const predictedLoad=prescription&&exo&&!maxReps
+            ?labelChargeRecoForSerie(exo,{reps:prescription.reps??nbReps,intensity:prescription.intensity??intensity})
+            :''
+          const input=document.createElement('input')
+          input.className='serie-inp'
+          input.type='number';input.min='0';input.step=maxReps?'1':'0.5';input.inputMode='decimal'
+          input.placeholder=maxReps?'Reps réalisées':predictedLoad||'Charge / résultat'
+          input.value=chargesReelles[key]??''
+          input.setAttribute('aria-label',`Série bonus ${number}, ${maxReps?'répétitions':'charge ou résultat'} réalisé`)
+          input.onchange=()=>window.sauverSerieBonusJoueur(seanceId,key,countKey,joueurId,input.value,input)
+          if(predictedLoad){
+            const hint=document.createElement('div')
+            hint.className='serie-pre'
+            hint.textContent=`Charge prévue : ${predictedLoad}`
+            box.append(label,input,hint)
+          }else box.append(label,input)
+          grid.appendChild(box)
+        }
+      }
+      addButton.onclick=async()=>{
+        count++
+        chargesReelles[countKey]=String(count)
+        renderMissing()
+        addButton.disabled=true
+        try{
+          await setDoc(doc(db,'chargesReelles',`${seanceId}_${joueurId}`),{[countKey]:String(count),seance_id:seanceId,updatedAt:serverTimestamp()},{merge:true})
+          _notifyShellChange('chargesReelles',`${seanceId}_${joueurId}`,'updateDoc','Série bonus')
+        }catch(e){console.error('[séries bonus] erreur:',e)}
+        finally{addButton.disabled=false}
+      }
+      renderMissing()
+      section.append(header,grid,addButton)
+      container.appendChild(section)
+    }
+
+    window.sauverSerieBonusJoueur=async function(seanceId,clef,countKey,joueurId,val,input){
+      const value=String(val??'').replace(',','.').trim()
+      if(value&&(!Number.isFinite(Number(value))||Number(value)<0))return
+      chargesReelles[clef]=value
+      if(input)input.style.color=value?'#1D9E75':''
+      try{
+        await setDoc(doc(db,'chargesReelles',`${seanceId}_${joueurId}`),{
+          [clef]:value,[countKey]:String(chargesReelles[countKey]||0),
+          seance_id:seanceId,updatedAt:serverTimestamp()
+        },{merge:true})
+        _notifyShellChange('chargesReelles',`${seanceId}_${joueurId}`,'updateDoc','Série bonus')
+      }catch(e){console.error('[séries bonus] erreur:',e)}
+    }
+
     window.sauverSerie=async function(seanceId,clef,joueurId,val,inp,ckId,reps){
       const isMaxReps=inp?.dataset?.maxReps==='true'
       if(!val&&!(isMaxReps&&String(val)==='0'))return
@@ -6354,6 +6508,21 @@
         }
       }
       _notifyShellChange('chargesReelles',`${seanceId}_${joueurId}`,'updateDoc',exoName||'')
+    }
+
+    window.sauverMaxRepsChargeP=async function(seanceId,clef,joueurId,val,input){
+      const value=String(val??'').replace(',','.').trim()
+      if(value&&(!Number.isFinite(Number(value))||Number(value)<0))return
+      chargesReelles[clef]=value
+      if(input)input.style.color=value?'#1D9E75':'#79B8FF'
+      const base=clef.replace(/_maxreps_load_s\d+$/,'')
+      actualiserDropSetApercusP(base)
+      actualiserBackoffSetApercusP(base)
+      try{
+        await setDoc(doc(db,'chargesReelles',`${seanceId}_${joueurId}`),{[clef]:value,seance_id:seanceId,updatedAt:serverTimestamp()},{merge:true})
+        clearPlayerWorkDraft(clef)
+        _notifyShellChange('chargesReelles',`${seanceId}_${joueurId}`,'updateDoc','MAX REPS charge')
+      }catch(error){console.error('[Joueur] sauvegarde charge MAX REPS:',error)}
     }
 
     window.sauverDropSet=async function(seanceId,clef,joueurId,val,input){
