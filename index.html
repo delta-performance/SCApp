@@ -6669,7 +6669,7 @@
       actualiserDropSetApercusP(clef.replace(/_s\d+$/,''))
       actualiserBackoffSetApercusP(clef.replace(/_s\d+$/,''))
       const ck=document.getElementById(ckId);if(ck)ck.textContent='✓'
-      const updates={[clef]:val,updatedAt:serverTimestamp()}
+      const updates={[clef]:val,seance_id:seanceId,updatedAt:serverTimestamp()}
       if(reps!=null&&reps!==undefined)updates[clef+'_reps']=reps
       try{
         await setDoc(doc(db,'chargesReelles',`${seanceId}_${joueurId}`),updates,{merge:true})
