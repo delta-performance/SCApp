@@ -435,9 +435,10 @@
     .bonus-player-point{transform:translate(-50%,-50%);width:28px;height:28px;padding:0;border-radius:50%;border:2px solid #E24B4A;background:#E24B4A;color:#fff;box-shadow:0 0 12px #E24B4A99;font-size:16px;line-height:1;cursor:pointer}.bonus-player-point.active{background:#fff;color:#E24B4A;border-color:#fff}
 
     /* Thème clair : activable et désactivable depuis l'en-tête. */
+    @media screen {
     [data-theme="light"] { color-scheme: light; }
-    [data-theme="light"] body { background: #f3f4f6 !important; color: #20242a !important; }
-    [data-theme="light"] .header { background: #fff !important; box-shadow: 0 2px 12px #15223812; }
+    [data-theme="light"] body { background: #eeede8 !important; color: #20242a !important; }
+    [data-theme="light"] .header { background: #f3f2ec !important; box-shadow: 0 2px 12px #15223812; }
     [data-theme="light"] .header-sub,
     [data-theme="light"] .screen-sub,
     [data-theme="light"] .joueur-item-poste,
@@ -497,14 +498,14 @@
     [data-theme="light"] .rpe-comment,
     [data-theme="light"] .sleep-wheel,
     [data-theme="light"] .perf-metric-card {
-      background-color: #fff !important;
+      background-color: #f8f7f1 !important;
       border-color: #d9dee7 !important;
       color: #20242a !important;
     }
     [data-theme="light"] .seance-bloc-header,
     [data-theme="light"] .seance-exo-comment,
     [data-theme="light"] .seance-bloc-comment { background-color: #f3f5f8 !important; }
-    [data-theme="light"] .day-event-card { background: #fff !important; }
+    [data-theme="light"] .day-event-card { background: #f8f7f1 !important; }
     [data-theme="light"] .day-detail-header,
     [data-theme="light"] .perf-history { border-color: #d9dee7 !important; }
     [data-theme="light"] .progress-wrap,
@@ -549,7 +550,7 @@
     [data-theme="light"] [style*="background:#1e1e1e"],
     [data-theme="light"] [style*="background: #1e1e1e"],
     [data-theme="light"] [style*="background:#222"] {
-      background: #fff !important;
+      background: #f8f7f1 !important;
       border-color: #d9dee7 !important;
     }
     [data-theme="light"] .player-wod-timer { background: #f1f6fb !important; }
@@ -561,7 +562,7 @@
     [data-theme="light"] .nrg-exo-timer,
     [data-theme="light"] .nrg-exo-timer-series-block,
     [data-theme="light"] .nrg-exo-timer-config,
-    [data-theme="light"] .rpe-card { background: #fff !important; border-color: #d9dee7 !important; }
+    [data-theme="light"] .rpe-card { background: #f8f7f1 !important; border-color: #d9dee7 !important; }
     [data-theme="light"] .nrg-exo-timer-series-label,
     [data-theme="light"] .nrg-exo-timer-meta,
     [data-theme="light"] .nrg-exo-timer-config,
@@ -606,6 +607,20 @@
     [data-theme="light"] .sleep-badge.alert,
     [data-theme="light"] .tap-chrono.urgent { color: #c73535 !important; }
     [data-theme="light"] .player-big-avatar { color: #8a6900 !important; }
+    [data-theme="light"] .joueur-circle { background: #f3f2ec !important; border-color: #d9dee7 !important; color: #20242a !important; }
+    [data-theme="light"] .joueur-num { background: #fff3c4 !important; border-color: #e6d27e !important; color: #765b00 !important; }
+    [data-theme="light"] .rpe-btn { background: #f8f7f1 !important; border-color: #d9dee7 !important; }
+    [data-theme="light"] [style*="background: rgb(15, 15, 15)"],
+    [data-theme="light"] [style*="background-color: rgb(15, 15, 15)"],
+    [data-theme="light"] [style*="background: rgb(17, 17, 17)"],
+    [data-theme="light"] [style*="background-color: rgb(17, 17, 17)"],
+    [data-theme="light"] [style*="background: rgb(26, 26, 26)"],
+    [data-theme="light"] [style*="background-color: rgb(26, 26, 26)"],
+    [data-theme="light"] [style*="background: rgb(34, 34, 34)"],
+    [data-theme="light"] [style*="background-color: rgb(34, 34, 34)"] { background: #f8f7f1 !important; border-color: #d9dee7 !important; }
+    [data-theme="light"] [style*="color: rgb(255, 255, 255)"],
+    [data-theme="light"] [style*="color: rgb(204, 204, 204)"],
+    [data-theme="light"] [style*="color: rgb(221, 221, 221)"] { color: #20242a !important; }
     [data-theme="light"] .nrg-timer-display.urgent,
     [data-theme="light"] .nrg-exo-timer-count.urgent { color: #c73535 !important; }
     [data-theme="light"] .nrg-timer-display.done,
@@ -624,6 +639,7 @@
     [data-theme="light"] [style*="color: #444"],
     [data-theme="light"] [style*="color:#333"],
     [data-theme="light"] [style*="color: #333"] { color: #687386 !important; }
+    }
     .theme-toggle {
       flex: 0 0 auto;
       width: 26px;
@@ -640,6 +656,11 @@
     }
     .theme-toggle:hover,
     .theme-toggle:focus-visible { opacity: 1; background: #8882; outline: none; }
+    @media screen {
+    [data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+    [data-theme="light"] textarea,
+    [data-theme="light"] select { background-color: #f5f4ee !important; }
+    }
   </style>
   <link rel="manifest" href="./manifest.json?v=20260714">
   <meta name="theme-color" content="#FECC00">
@@ -11969,7 +11990,7 @@ function renderGPSStats(c, s, joueur, allJoueursData = [], planifsGPS = []) {
         if (btn) btn.className = t === tab ? 'perf-tab active' : 'perf-tab'
       })
       currentPerfTab = tab
-      renderPerformances(tab)
+      chargerPerformances(false, tab)
     }
 
     async function loadPerformanceStandards() {
@@ -12008,84 +12029,125 @@ function renderGPSStats(c, s, joueur, allJoueursData = [], planifsGPS = []) {
 
     const MUSCU_EXOS = ['Box squat', 'SDT', 'DC', 'Tirage sous banc', 'Développé militaire', 'Push press']
 
-    function groupMuscuByJoueur(docs) {
-      const latest = {}
-      const history = {}
-      docs.forEach(d => {
-        const data = { id: d.id, ...d.data() }
-        const jid = data.joueurId
-        const exo = data.exercice
-        if (!jid || !MUSCU_EXOS.includes(exo)) return
-        if (!history[jid]) history[jid] = []
-        history[jid].push(data)
-      })
-      for (const jid of Object.keys(history)) {
-        history[jid].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
-        const byExo = {}
-        history[jid].forEach(p => {
-          if (p.oneRM !== undefined && p.oneRM !== null) {
-            const v = parseFloat(p.oneRM) || 0
-            if (v > 0) byExo[p.exercice] = Math.max(byExo[p.exercice] || 0, v)
-          }
-        })
-        latest[jid] = byExo
-      }
-      return { latest, history }
+    function getPerformancePlayerIds() {
+      const ids = [...new Set((joueurs || []).map(j => String(j.id || '')).filter(Boolean))]
+      if (joueurActif?.id && !ids.includes(String(joueurActif.id))) ids.push(String(joueurActif.id))
+      return ids
     }
 
-    async function chargerPerformances(force = false) {
+    async function getPerformanceDocsForPlayers(collectionName, field = 'joueurId', selectColumns = null) {
+      const ids = getPerformancePlayerIds()
+      if (ids.length === 0) return { docs: [], empty: true, size: 0 }
+      const chunks = []
+      for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80))
+      const snapshots = await Promise.all(chunks.map(idsChunk => {
+        const queryRef = query(collection(db, collectionName), where(field, 'in', idsChunk))
+        if (selectColumns) queryRef.__selectColumns = selectColumns
+        return getDocs(queryRef)
+      }))
+      const docs = snapshots.flatMap(snap => snap.docs || [])
+      return { docs, empty: docs.length === 0, size: docs.length }
+    }
+
+    async function chargerPerformances(force = false, tab = currentPerfTab || 'muscu') {
       const c = document.getElementById('performances-content')
       if (!c) return
       c.innerHTML = '<div class="empty-msg">Chargement de tes performances...</div>'
       if (!joueurActif) return
 
-      try {
-        const poidsSnap = await getDocs(query(collection(db, 'poids'), where('joueurId', '==', joueurActif.id)))
-        const poidsDocs = poidsSnap.docs.map(d => d.data()).filter(p => p.date && p.poids !== undefined)
-        poidsDocs.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-        poidsJoueur = poidsDocs.length ? parseFloat(poidsDocs[0].poids) || null : joueurActif.poids || null
-      } catch (e) {
-        poidsJoueur = joueurActif.poids || null
+      const poidsCacheKey = 'performances_poids_' + joueurActif.id
+      const cachedPoids = !force && getCache(poidsCacheKey)
+      if (cachedPoids) {
+        poidsJoueur = cachedPoids.value
+      } else {
+        try {
+          const poidsSnap = await getDocs(query(collection(db, 'poids'), where('joueurId', '==', joueurActif.id)))
+          const poidsDocs = poidsSnap.docs.map(d => d.data()).filter(p => p.date && p.poids !== undefined)
+          poidsDocs.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+          poidsJoueur = poidsDocs.length ? parseFloat(poidsDocs[0].poids) || null : joueurActif.poids || null
+        } catch (e) {
+          poidsJoueur = joueurActif.poids || null
+        }
+        setCache(poidsCacheKey, { value: poidsJoueur })
       }
 
       const cacheKey = 'performances_v2_' + joueurActif.id
-      if (!force && getCache(cacheKey)) {
-        performancesData = getCache(cacheKey)
-      } else {
+      performancesData = (!force && getCache(cacheKey)) || {}
+      performancesData.loadedCategories = performancesData.loadedCategories || {}
+
+      if (force || !performancesData.loadedCategories[tab]) {
         try {
-          const [muscuSnap, vitesseSnap, puissanceSnap, rfuSnap, fvSnap, statsGPSSnap] = await Promise.all([
-            getDocs(collection(db, 'dataPerf')),
-            getDocs(collection(db, 'vitesseData')),
-            getDocs(collection(db, 'puissanceData')),
-            getDocs(collection(db, 'rfuData')),
-            getDocs(collection(db, 'fv_profils')),
-            getDocs(collection(db, 'statsGPS'))
-          ])
+          if (tab === 'muscu') {
+            const maxTestesSnap = await getPerformanceDocsForPlayers('maxTestes')
+            const muscu = {}
+            maxTestesSnap.docs.forEach(d => { muscu[d.id] = d.data() })
 
-          const { latest: muscu, history: muscuHistory } = groupMuscuByJoueur(muscuSnap.docs)
-          const { latest: vitesse, history: vitesseHistory } = groupDocsByJoueur(vitesseSnap.docs)
-          const { latest: puissance, history: puissanceHistory } = groupDocsByJoueur(puissanceSnap.docs)
-          const { latest: rfu, history: rfuHistory } = groupDocsByJoueur(rfuSnap.docs)
-
-          const fv = {}
-          const fvHistory = {}
-          fvSnap.docs.forEach(d => {
-            const data = { id: d.id, ...d.data() }
-            const jid = data.joueurId
-            if (jid) {
-              if (!fvHistory[jid]) fvHistory[jid] = []
-              fvHistory[jid].push(data)
-              if (!fv[jid] || (data.date > fv[jid].date)) fv[jid] = data
+            const missingExos = MUSCU_EXOS.filter(exo => !(parseFloat(muscu[joueurActif.id]?.[exo]) > 0))
+            if (missingExos.length > 0) {
+              const legacyJoueurId = ((joueurActif.nom || '') + '_' + (joueurActif.prenom || ''))
+                .replace(/\s/g, '_').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+              const muscuSnap = await getDocs(query(
+                collection(db, 'dataPerf'),
+                where('joueurId', 'in', [...new Set([String(joueurActif.id), legacyJoueurId])]),
+                where('exercice', 'in', missingExos)
+              ))
+              // Keep this player's legacy values as a fallback if maxTestes is stale.
+              muscuSnap.docs.forEach(d => {
+                const perf = d.data()
+                const current = parseFloat(muscu[joueurActif.id]?.[perf.exercice]) || 0
+                const candidate = parseFloat(perf.oneRM) || 0
+                if (candidate > current) {
+                  muscu[joueurActif.id] = {
+                    ...(muscu[joueurActif.id] || {}),
+                    [perf.exercice]: candidate
+                  }
+                }
+              })
             }
-          })
-          for (const jid of Object.keys(fvHistory)) {
-            fvHistory[jid].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+            performancesData.muscu = muscu
+            maxTestes = muscu[joueurActif.id] || {}
+          } else if (tab === 'vitesse') {
+            const [vitesseSnap, statsGPSSnap] = await Promise.all([
+              getPerformanceDocsForPlayers('vitesseData'),
+              getPerformanceDocsForPlayers('statsGPS', 'id', 'id,data')
+            ])
+            const { latest, history } = groupDocsByJoueur(vitesseSnap.docs)
+            performancesData.vitesse = latest
+            performancesData.vitesseHistory = history
+            performancesData.statsGPS = {}
+            statsGPSSnap.docs.forEach(d => { performancesData.statsGPS[d.id] = d.data() })
+          } else if (tab === 'puissance') {
+            const [puissanceSnap, fvSnap] = await Promise.all([
+              getPerformanceDocsForPlayers('puissanceData'),
+              getPerformanceDocsForPlayers('fv_profils')
+            ])
+            const { latest, history } = groupDocsByJoueur(puissanceSnap.docs)
+            performancesData.puissance = latest
+            performancesData.puissanceHistory = history
+            performancesData.fv = {}
+            performancesData.fvHistory = {}
+            fvSnap.docs.forEach(d => {
+              const data = { id: d.id, ...d.data() }
+              const jid = data.joueurId
+              if (!jid) return
+              if (!performancesData.fvHistory[jid]) performancesData.fvHistory[jid] = []
+              performancesData.fvHistory[jid].push(data)
+              if (!performancesData.fv[jid] || data.date > performancesData.fv[jid].date) {
+                performancesData.fv[jid] = data
+              }
+            })
+            Object.values(performancesData.fvHistory).forEach(history => {
+              history.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+            })
+          } else if (tab === 'endurance') {
+            const rfuSnap = await getPerformanceDocsForPlayers('rfuData')
+            const { latest, history } = groupDocsByJoueur(rfuSnap.docs)
+            performancesData.rfu = latest
+            performancesData.rfuHistory = history
+          } else {
+            throw new Error('Onglet de performance inconnu: ' + tab)
           }
-
-          const statsGPS = {}
-          statsGPSSnap.docs.forEach(d => { statsGPS[d.id] = d.data() })
-
-          performancesData = { muscu, muscuHistory, vitesse, vitesseHistory, puissance, puissanceHistory, rfu, rfuHistory, fv, fvHistory, statsGPS }
+          performancesData.loadedCategories[tab] = true
           setCache(cacheKey, performancesData)
         } catch (e) {
           console.error('[Performances] Erreur chargement:', e)
@@ -12094,13 +12156,8 @@ function renderGPSStats(c, s, joueur, allJoueursData = [], planifsGPS = []) {
         }
       }
 
-      try {
-        const mx = await getDoc(doc(db, 'maxTestes', joueurActif.id))
-        maxTestes = mx.exists() ? mx.data() : {}
-      } catch(e) { maxTestes = {} }
-
       await loadPerformanceStandards()
-      renderPerformances(currentPerfTab || 'muscu')
+      if (currentPerfTab === tab) renderPerformances(tab)
     }
 
     function renderPerformances(tab) {
@@ -12578,7 +12635,7 @@ function renderGPSStats(c, s, joueur, allJoueursData = [], planifsGPS = []) {
       root.toggleAttribute('data-theme', nextTheme === 'light');
       try { localStorage.setItem('sca-player-theme', nextTheme); } catch (e) {}
       const themeColor = document.querySelector('meta[name="theme-color"]');
-      if (themeColor) themeColor.content = nextTheme === 'light' ? '#f3f4f6' : '#FECC00';
+      if (themeColor) themeColor.content = nextTheme === 'light' ? '#eeede8' : '#FECC00';
       const button = document.getElementById('theme-toggle');
       if (button) {
         button.textContent = nextTheme === 'light' ? '🌙' : '☀️';
@@ -12590,7 +12647,7 @@ function renderGPSStats(c, s, joueur, allJoueursData = [], planifsGPS = []) {
       const isLight = document.documentElement.getAttribute('data-theme') === 'light';
       const button = document.getElementById('theme-toggle');
       const themeColor = document.querySelector('meta[name="theme-color"]');
-      if (themeColor && isLight) themeColor.content = '#f3f4f6';
+      if (themeColor && isLight) themeColor.content = '#eeede8';
       if (button && isLight) {
         button.textContent = '🌙';
         button.setAttribute('aria-label', 'Passer au thème sombre');
