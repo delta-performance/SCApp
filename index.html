@@ -1147,6 +1147,7 @@
         </div>
       </div>
       <div id="energetique-recap"></div>
+      <div id="energetique-activities"></div>
       <div id="energetique-content"><div class="empty-msg">Chargement...</div></div>
     </div>
 
@@ -6329,6 +6330,97 @@
       setTimeout(() => renderTraceCanvas(canvas, trace), 10)
     }
 
+    function nrgRendreActivitesLibres(activites, debutSemaine, finSemaine) {
+      const container=document.getElementById('energetique-activities')
+      if(!container||!joueurActif?.id)return
+      const card=document.createElement('div')
+      card.className='wellness-card'
+      card.style.marginBottom='16px'
+      const title=document.createElement('div')
+      title.className='wellness-card-title'
+      title.textContent='➕ Ajouter une autre activité'
+      card.appendChild(title)
+      const form=document.createElement('form')
+      form.style.cssText='display:grid;gap:9px;margin-top:10px;'
+      const name=document.createElement('input')
+      name.type='text'; name.maxLength=60; name.required=true
+      name.placeholder='Nom de l’activité (padel, squash, foot...)'
+      name.autocomplete='off'
+      name.style.cssText='width:100%;box-sizing:border-box;padding:11px;border-radius:8px;border:1px solid #2a2a2a;background:#0f0f0f;color:#fff;font-size:14px;'
+      const row=document.createElement('div')
+      row.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;'
+      const date=document.createElement('input')
+      date.type='date'; date.required=true
+      const today=new Date()
+      date.value=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`
+      date.style.cssText='flex:1;min-width:135px;padding:10px;border-radius:8px;border:1px solid #2a2a2a;background:#0f0f0f;color:#ccc;'
+      const rpe=document.createElement('input')
+      rpe.type='number'; rpe.min='1'; rpe.max='10'; rpe.step='1'; rpe.required=true
+      rpe.inputMode='numeric'; rpe.placeholder='RPE (1–10)'
+      rpe.setAttribute('aria-label','RPE de l’activité, de 1 à 10')
+      rpe.style.cssText='width:112px;padding:10px;border-radius:8px;border:1px solid #2a2a2a;background:#0f0f0f;color:#16C784;font-weight:700;'
+      row.append(date,rpe)
+      const comment=document.createElement('textarea')
+      comment.maxLength=500; comment.rows=2
+      comment.placeholder='Commentaire (facultatif)...'
+      comment.style.cssText='width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #2a2a2a;background:#0f0f0f;color:#ccc;resize:vertical;'
+      const submit=document.createElement('button')
+      submit.type='submit'; submit.className='submit-btn'; submit.textContent='Enregistrer mon activité'
+      form.append(name,row,comment,submit)
+      form.onsubmit=async event=>{
+        event.preventDefault()
+        const rpeValue=Number(rpe.value)
+        const activityName=name.value.trim()
+        if(!activityName||!Number.isInteger(rpeValue)||rpeValue<1||rpeValue>10)return
+        submit.disabled=true; submit.textContent='Enregistrement...'
+        const retourId=`activite_${joueurActif.id}_${Date.now()}_${Math.random().toString(36).slice(2,7)}`
+        try{
+          await setDoc(doc(db,'retoursEnergetique',retourId),{
+            type:'activite_libre',
+            joueurId:joueurActif.id,
+            date:date.value,
+            activityName,
+            rpe:rpeValue,
+            comment:comment.value.trim(),
+            createdAt:serverTimestamp()
+          })
+          _notifyShellChange('retoursEnergetique',retourId)
+          await chargerEnergetique({semaine:currentWeekStartEnergetique})
+        }catch(error){
+          console.error('[Activité libre] Enregistrement impossible:',error)
+          submit.disabled=false; submit.textContent='Réessayer'
+          alert('Impossible d’enregistrer ton activité. Réessaie.')
+        }
+      }
+      card.appendChild(form)
+      const semaine=(activites||[]).filter(a=>a.date>=debutSemaine&&a.date<=finSemaine).sort((a,b)=>(b.date||'').localeCompare(a.date||''))
+      if(semaine.length){
+        const history=document.createElement('div')
+        history.style.cssText='margin-top:14px;border-top:1px solid #222;padding-top:8px;'
+        const historyTitle=document.createElement('div')
+        historyTitle.textContent='Activités déclarées cette semaine'
+        historyTitle.style.cssText='font-size:10px;color:#777;text-transform:uppercase;margin-bottom:6px;'
+        history.appendChild(historyTitle)
+        semaine.forEach(activity=>{
+          const line=document.createElement('div')
+          line.style.cssText='padding:7px 0;border-bottom:1px solid #1a1a1a;font-size:12px;'
+          const nameLine=document.createElement('div')
+          nameLine.style.cssText='color:#ddd;font-weight:700;'
+          nameLine.textContent=`${activity.activityName||'Activité'} · ${activity.date||''} · RPE ${activity.rpe||'—'}`
+          line.appendChild(nameLine)
+          if(activity.comment){
+            const note=document.createElement('div')
+            note.style.cssText='color:#888;margin-top:3px;white-space:pre-wrap;'
+            note.textContent=activity.comment
+            line.appendChild(note)
+          }
+          history.appendChild(line)
+        })
+        card.appendChild(history)
+      }
+      container.replaceChildren(card)
+    }
+
     async function chargerEnergetique(options = {}) {
       const c = document.getElementById('energetique-content')
       if(!c || !joueurActif) return
@@ -6356,25 +6448,28 @@
           )
 
         const seancesJoueur = seancesSemaine.filter(sa => {
+          if(seanceEstBonus(sa))return true
           const allBlocs = [...(sa.blocs || []), ...(sa.blocsBlesses || [])]
           return allBlocs.some(b => blocAssigneJoueur(b, joueurActif))
         })
 
-        if(!seancesJoueur.length){
-          c.innerHTML = '<div class="empty-msg"><div class="empty-icon">🏃</div>Aucune séance énergétique cette semaine.</div>'
-          return
-        }
-
         const retoursMap = {}
+        const activitesLibres=[]
         try {
           const retoursSnap = await getDocs(query(collection(db, 'retoursEnergetique'), where('joueurId', '==', joueurActif.id)))
           retoursSnap.docs.forEach(d => {
             const r = d.data()
-            retoursMap[r.seanceId] = r
+            if(r.type==='activite_libre'||r.activityName) activitesLibres.push({id:d.id,...r})
+            else if(r.seanceId) retoursMap[r.seanceId] = r
           })
         } catch(e) { console.warn('Erreur chargement retours:', e) }
 
         c.innerHTML = ''
+        nrgRendreActivitesLibres(activitesLibres,lundiStr,dimancheStr)
+        if(!seancesJoueur.length){
+          c.innerHTML = '<div class="empty-msg"><div class="empty-icon">🏃</div>Aucune séance énergétique cette semaine.</div>'
+          return
+        }
         let separateurBonusAjoute=false
         seancesJoueur.forEach(sa => {
           const estBonusSeance=seanceEstBonus(sa)
@@ -6404,8 +6499,11 @@
           }
           card.appendChild(body)
           allBlocs.forEach(bloc => {
-            const g = bloc.groupes?.find(g => groupeAssigneJoueur(g, joueurActif))
-            if(!g) return
+            const groupes=estBonusSeance
+              ? (bloc.groupes||[])
+              : (bloc.groupes||[]).filter(g=>groupeAssigneJoueur(g,joueurActif))
+            if(!groupes.length)return
+            groupes.forEach(g=>{
             const bEl = document.createElement('div')
             bEl.className = 'seance-bloc'
             bEl.style.border = 'none'; bEl.style.borderRadius = '0'; bEl.style.marginBottom = '0'
@@ -6523,6 +6621,7 @@
               }
             })
             body.appendChild(bEl)
+            })
             // Récupération après ce bloc
             if(bloc.recupApres){
               const blocRecupEl = document.createElement('div')
