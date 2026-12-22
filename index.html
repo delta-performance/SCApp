@@ -4386,7 +4386,10 @@
       }
     }
 
+    let chargerSeanceRequestId = 0
     async function chargerSeance(options = {}) {
+      const requestId = ++chargerSeanceRequestId
+      const isCurrentRequest = () => requestId === chargerSeanceRequestId
       stopPlayerWodTimerListeners()
       const realC = document.getElementById('seance-content');
       const silent = options._silent === true
@@ -4420,6 +4423,7 @@
           }
         }
       }catch(e){ console.error('Erreur chargement config séance:', e) }
+      if(!isCurrentRequest()) return
 
       // Utiliser la semaine spécifiée dans les options ou la semaine courante
       const semaineTarget = options.semaine || currentWeekStart
@@ -4443,6 +4447,7 @@
         )
 
         const snap = await getDocs(q)
+        if(!isCurrentRequest()) return
         const seancesSemaine = snap.docs.map(d => ({id: d.id, ...d.data()}))
           .filter(s => s.statut === 'publie')
           .sort((a,b) =>
@@ -4487,6 +4492,7 @@
         } catch(e) {
           console.warn('[Joueur] Historique des charges indisponible:', e)
         }
+        if(!isCurrentRequest()) return
 
         const seancesPourAffichage=seancesJoueur.map(seance=>{
           if(!seanceEstBonus(seance))return seance
@@ -4519,6 +4525,7 @@
         } catch(e) {
           console.warn('[Joueur] Chargement groupé des charges indisponible:', e)
         }
+        if(!isCurrentRequest()) return
         startPlayerWodTimerListeners(seancesPourAffichage,joueurActif)
         
         // Afficher toutes les séances de la semaine où le joueur est assigné
@@ -4917,6 +4924,7 @@
             try {
               const nrgQ = query(collection(db, 'seancesEnergetique'), where('date', '==', sa.date))
               const nrgSnap = await getDocs(nrgQ)
+              if(!isCurrentRequest()) return
               const nrgSeances = nrgSnap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .filter(s => s.statut === 'publie')
               const nrgJoueur = nrgSeances.filter(nrg => {
@@ -4977,7 +4985,11 @@
           savePlayerWorkState()
         }
         
-      }catch(e){console.error(e);c.innerHTML='<div class="empty-msg" style="color:#E24B4A;">Erreur de chargement.</div>'}
+      }catch(e){
+        if(!isCurrentRequest()) return
+        console.error(e)
+        c.innerHTML='<div class="empty-msg" style="color:#E24B4A;">Erreur de chargement.</div>'
+      }
     }
     
     // Navigation semaine pour les séances
@@ -5187,6 +5199,14 @@
     function nrgResumeTimerExo(exo){
       if(!exo.timerMode) return null
       const unite = exo.unite || 'distance'
+      if(exo.timerMode==='temps_trace'){
+        const duration = exo.timerTraceDuration ? formatMmSs(parseMmSs(exo.timerTraceDuration)) : ''
+        const repetitions=`${exo.nbSeries||1} série(s) × ${exo.nbReps??1} rép.`
+        const parts=[duration?`${duration} max/passage`: 'Parcours chronométré',repetitions]
+        if(exo.timerRecupInter) parts.push(`récup rép. ${formatMmSs(parseMmSs(exo.timerRecupInter))}`)
+        if(exo.timerRecupSeries) parts.push(`récup série ${formatMmSs(parseMmSs(exo.timerRecupSeries))}`)
+        return parts.join(' · ')
+      }
       if(exo.timerMode==='effort_recup'){
         let parts = []
         const effort = unite === 'temps' && exo.tempsManuel
@@ -5230,12 +5250,23 @@
     const nrgExoTimers = {}
 
     function nrgBuildExoPhases(exo){
-      const nbSeries = exo.nbSeries || 1
-      const nbReps = exo.nbReps ?? 1
+      const nbSeries = Math.max(1,Math.round(Number(exo.nbSeries)||1))
+      const nbReps = Math.max(1,Math.round(Number(exo.nbReps)||1))
       const unite = exo.unite || 'distance'
       const phases = []
 
-      if(exo.timerMode === 'effort_recup'){
+      if(exo.timerMode === 'temps_trace'){
+        const durationSec = parseMmSs(exo.timerTraceDuration)
+        const recupInterSec = parseMmSs(exo.timerRecupInter)
+        const recupSeriesSec = parseMmSs(exo.timerRecupSeries)
+        for(let s = 0; s < nbSeries; s++){
+          for(let r = 0; r < nbReps; r++){
+            if(durationSec > 0) phases.push({ type:'trace', sec:durationSec, series:s, rep:r })
+            if(r < nbReps - 1 && recupInterSec > 0) phases.push({ type:'recup', sec:recupInterSec, series:s, rep:r })
+          }
+          if(s < nbSeries - 1 && recupSeriesSec > 0) phases.push({ type:'recup_series', sec:recupSeriesSec, series:s, rep:nbReps-1 })
+        }
+      } else if(exo.timerMode === 'effort_recup'){
         const effortSec = unite === 'temps' && exo.tempsManuel
           ? parseMmSs(String(exo.tempsManuel)+'s')
           : parseMmSs(exo.timerEffort)
@@ -5294,8 +5325,8 @@
       const phases = nrgBuildExoPhases(exo)
       if(!phases.length) return null
       const unite = exo.unite || 'distance'
-      const nbSeries = exo.nbSeries || 1
-      const nbReps = exo.nbReps ?? 1
+      const nbSeries = Math.max(1,Math.round(Number(exo.nbSeries)||1))
+      const nbReps = Math.max(1,Math.round(Number(exo.nbReps)||1))
 
       const wrap = document.createElement('div')
       wrap.className = 'nrg-exo-timer'
@@ -5308,7 +5339,6 @@
         wrap.appendChild(cfg)
       }
 
-      // Series indicator bar
       const seriesBar = document.createElement('div')
       seriesBar.className = 'nrg-exo-timer-series-bar'
       for(let s = 0; s < nbSeries; s++){
@@ -5334,7 +5364,7 @@
 
       const phaseEl = document.createElement('div')
       phaseEl.className = 'nrg-exo-timer-phase'
-      phaseEl.textContent = 'Prêt'
+      phaseEl.textContent = exo.timerMode === 'temps_trace' ? 'DÉFI TRACÉ' : 'Prêt'
       wrap.appendChild(phaseEl)
 
       const countEl = document.createElement('div')
@@ -5344,7 +5374,9 @@
 
       const metaEl = document.createElement('div')
       metaEl.className = 'nrg-exo-timer-meta'
-      metaEl.textContent = `Série 1/${nbSeries} · Rép 1/${nbReps}`
+      metaEl.textContent = exo.timerMode === 'temps_trace'
+        ? `Série 1/${nbSeries} · Rép 1/${nbReps} · arrêt obligatoire au signal`
+        : `Série 1/${nbSeries} · Rép 1/${nbReps}`
       wrap.appendChild(metaEl)
 
       const btns = document.createElement('div')
@@ -5374,8 +5406,10 @@
       let phaseIdx = 0
       let remaining = phases[0].sec
       let isRunning = false
+      let traceDeadline = 0
 
       const phaseLabels = {
+        trace: 'DÉFI TRACÉ',
         effort: 'EFFORT',
         recup: 'RÉCUP',
         recup_series: 'RÉCUP SÉRIE',
@@ -5392,13 +5426,16 @@
           phaseEl.className = 'nrg-exo-timer-phase done'
           countEl.textContent = '00:00'
           countEl.className = 'nrg-exo-timer-count done'
-          metaEl.textContent = 'Séance terminée'
+          metaEl.textContent = exo.timerMode === 'temps_trace'
+            ? 'Temps écoulé · arrête-toi ici'
+            : 'Séance terminée'
+          document.querySelectorAll('.nrg-exo-timer-rep-dot', seriesBar).forEach(dot=>dot.classList.add('done'))
           prevBtn.style.display = 'none'
           nextBtn.style.display = 'none'
           return
         }
         phaseEl.textContent = phaseLabels[ph.type] || ph.type
-        phaseEl.className = 'nrg-exo-timer-phase ' + (ph.type === 'effort' ? 'effort' : (ph.type === 'recup' || ph.type === 'recup_series' || ph.type === 'retour_marchant' ? 'recup' : 'repos'))
+        phaseEl.className = 'nrg-exo-timer-phase ' + (ph.type === 'effort' || ph.type === 'trace' ? 'effort' : (ph.type === 'recup' || ph.type === 'recup_series' || ph.type === 'retour_marchant' ? 'recup' : 'repos'))
         if(ph.manual){
           if(ph.type === 'retour_marchant'){
             countEl.textContent = '↩ Récup'
@@ -5412,7 +5449,9 @@
           countEl.classList.toggle('urgent', remaining <= 10 && remaining > 0)
           countEl.classList.remove('done', 'manual')
         }
-        metaEl.textContent = `Série ${ph.series + 1}/${nbSeries} · Rép ${ph.rep + 1}/${nbReps}`
+        metaEl.textContent = ph.type === 'trace'
+          ? `Va le plus loin possible · arrêt au signal · Série ${ph.series + 1}/${nbSeries} · Rép ${ph.rep + 1}/${nbReps}`
+          : `Série ${ph.series + 1}/${nbSeries} · Rép ${ph.rep + 1}/${nbReps}`
         if(ph.type === 'distance' && ph.distance){
           metaEl.textContent += ph.unite === 'calories' ? ` · ${ph.distance} cal` : ` · ${ph.distance}m`
         }
@@ -5437,8 +5476,18 @@
         if(nrgExoTimers[timerKey]){ clearInterval(nrgExoTimers[timerKey]); delete nrgExoTimers[timerKey] }
       }
 
+      function startPhaseCountdown(){
+        const phase=phases[phaseIdx]
+        if(!phase||phase.manual||!isRunning) return
+        clearTimer()
+        const isTrace=phase.type==='trace'
+        traceDeadline=isTrace?Date.now()+remaining*1000:0
+        nrgExoTimers[timerKey]=setInterval(tick,isTrace?250:1000)
+      }
+
       function nextPhase(){
         phaseIdx++
+        traceDeadline = 0
         if(phaseIdx >= phases.length){
           clearTimer()
           isRunning = false
@@ -5461,9 +5510,7 @@
         if(phases[phaseIdx].manual){
           clearTimer()
         } else if(isRunning){
-          // Restart interval for countdown phases (e.g. recovery after manual distance)
-          clearTimer()
-          nrgExoTimers[timerKey] = setInterval(tick, 1000)
+          startPhaseCountdown()
         }
       }
 
@@ -5471,15 +5518,23 @@
         if(phaseIdx > 0){
           phaseIdx--
           remaining = phases[phaseIdx].sec
-          if(!phases[phaseIdx].manual && isRunning){
-            clearTimer()
-            nrgExoTimers[timerKey] = setInterval(tick, 1000)
-          }
+          traceDeadline=0
+          if(!phases[phaseIdx].manual&&isRunning) startPhaseCountdown()
           updateUI()
         }
       }
 
       function tick(){
+        if(phases[phaseIdx]?.type==='trace'&&traceDeadline){
+          remaining = Math.max(0, Math.ceil((traceDeadline - Date.now()) / 1000))
+          if(remaining <= 0){
+            traceDeadline = 0
+            nextPhase()
+          } else {
+            updateUI()
+          }
+          return
+        }
         remaining--
         if(remaining <= 0){
           nextPhase()
@@ -5498,11 +5553,17 @@
         if(phaseIdx >= phases.length){ phaseIdx = 0; remaining = phases[0].sec }
         updateUI()
         // If current phase is manual (distance), don't start interval
-        if(!phases[phaseIdx].manual){
-          nrgExoTimers[timerKey] = setInterval(tick, 1000)
-        }
+        if(!phases[phaseIdx].manual) startPhaseCountdown()
       }
       stopBtn.onclick = () => {
+        if(phases[phaseIdx]?.type==='trace'&&traceDeadline){
+          remaining = Math.max(0, Math.ceil((traceDeadline - Date.now()) / 1000))
+          traceDeadline = 0
+          if(remaining <= 0){
+            nextPhase()
+            return
+          }
+        }
         clearTimer()
         nrgStopWakeLock(timerKey)
         isRunning = false
@@ -5521,6 +5582,7 @@
       resetBtn.onclick = () => {
         clearTimer()
         nrgStopWakeLock(timerKey)
+        traceDeadline = 0
         isRunning = false
         phaseIdx = 0
         remaining = phases[0].sec
@@ -6510,16 +6572,21 @@
             bEl.innerHTML = `<div class="seance-bloc-header">${bloc.nom}${bloc.facultatif?'<span class="seance-bonus-badge">⭐ BONUS FACULTATIF · NON OBLIGATOIRE</span>':''}<span class="seance-groupe-badge">${g.nom}</span></div>${bloc.comment?`<div class="seance-bloc-comment">📝 ${bloc.comment}</div>`:''}`
             g.exercices?.forEach((exo, exoIdx) => {
               if(!exo.nom) return
-              const repsIndividuelles=exo.nbRepsParJoueur?.[String(joueurActif.id)]
-              if(repsIndividuelles!==undefined) exo={...exo,nbReps:repsIndividuelles}
+              const joueurId=String(joueurActif.id)
+              const repsIndividuelles=exo.nbRepsParJoueur?.[joueurId]
+              const seriesIndividuelles=exo.nbSeriesParJoueur?.[joueurId]
+              if(repsIndividuelles!==undefined||seriesIndividuelles!==undefined){
+                exo={...exo,nbReps:repsIndividuelles??exo.nbReps,nbSeries:seriesIndividuelles??exo.nbSeries}
+              }
               const unite = exo.unite || 'distance'
+              const timedTrace = exo.timerMode === 'temps_trace'
               const perRep = distancePerRepEnergetique(exo)
               const total = distanceTotaleEnergetique(exo)
               const calTotal = caloriesTotalesEnergetique(exo)
               const tTotal = tempsTotalEnergetique(exo)
               // Build unite value string for the params line
               let uniteVal = ''
-              if(unite === 'distance'){
+              if(!timedTrace && unite === 'distance'){
                 if(exo.type==='course' && exo.trace){
                   uniteVal = fmtDistanceEnergetique(perRep)
                 } else if(perRep){
@@ -6532,7 +6599,10 @@
               }
               // Build récup info from timer config
               let recupInfo = ''
-              if(exo.timerMode === 'effort_recup'){
+              if(exo.timerMode === 'temps_trace'){
+                if(exo.timerRecupInter) recupInfo += ` · récup reps ${formatMmSs(parseMmSs(exo.timerRecupInter))}`
+                if(exo.timerRecupSeries) recupInfo += ` · récup séries ${formatMmSs(parseMmSs(exo.timerRecupSeries))}`
+              } else if(exo.timerMode === 'effort_recup'){
                 if(exo.timerRecupInter) recupInfo += ` · récup reps ${formatMmSs(parseMmSs(exo.timerRecupInter))}`
                 if(exo.timerRecupSeries) recupInfo += ` · récup séries ${formatMmSs(parseMmSs(exo.timerRecupSeries))}`
               } else if(exo.timerMode === 'distance_recup'){
@@ -6546,7 +6616,7 @@
               }
               // Total charge
               let chargeText = ''
-              if(unite === 'distance' && total) chargeText = `${fmtDistanceEnergetique(total)} total`
+              if(!timedTrace && unite === 'distance' && total) chargeText = `${fmtDistanceEnergetique(total)} total`
               else if(unite === 'calories' && calTotal) chargeText = `${fmtCalEnergetique(calTotal)} total`
               else if(unite === 'temps' && tTotal) chargeText = `${fmtTempsEnergetique(tTotal)} total`
 
@@ -6568,11 +6638,12 @@
               eEl.innerHTML = `
                 <div style="flex:1;">
                   <div class="seance-exo-nom">${typeIcon} ${exo.nom}<span class="nrg-exo-type-badge ${exo.type||'autre'}">${typeLabel}</span></div>
-                  <div class="seance-exo-params">${exo.nbSeries||1} séries × ${exo.nbReps??1} rép.${uniteVal?' × '+uniteVal:''}${recupInfo}</div>
+                  <div class="seance-exo-params">${timedTrace?`${exo.nbSeries||1} séries × ${exo.nbReps??1} rép. · ${formatMmSs(parseMmSs(exo.timerTraceDuration))} max/passage${recupInfo}`:`${exo.nbSeries||1} séries × ${exo.nbReps??1} rép.${uniteVal?' × '+uniteVal:''}${recupInfo}`}</div>
                   ${chargeText?`<div class="seance-charge">${chargeText}</div>`:''}
                   ${objText?`<div class="seance-exo-params">${objText}</div>`:''}
                   ${exo.intensite?`<div class="seance-exo-params">🎯 Intensité : ${exo.intensite}</div>`:''}
-                  ${hasTrace?`<div class="seance-exo-params">🗺️ Terrain : parcours tracé</div>`:''}
+                  ${hasTrace?`<div class="seance-exo-params">🗺️ Terrain : ${timedTrace?'parcours chronométré':'parcours tracé'}</div>`:''}
+                  ${timedTrace?`<div style="margin-top:8px;padding:10px 12px;border:1px solid #FECC0055;border-radius:9px;background:#FECC000D;color:#FECC00;font-size:12px;font-weight:700;line-height:1.5;">⏱️ DÉFI TEMPS / TRACÉ — À chaque répétition, suis le parcours et va le plus loin possible avant la fin du chrono. Dès que le signal retentit, arrête-toi immédiatement, même si tu es au milieu du tracé. Respecte la récupération indiquée avant de repartir.</div>`:''}
                   ${exo.comment?`<div class="seance-exo-comment">💬 ${exo.comment}</div>`:''}
                 </div>`
               if(hasTrace){
@@ -6580,7 +6651,7 @@
                 traceWrap.style.cssText = 'margin-top:8px;border-radius:8px;overflow:hidden;'
                 const traceLabel = document.createElement('div')
                 traceLabel.style.cssText = 'font-size:10px;color:#16C784;margin-bottom:4px;font-weight:600;display:flex;align-items:center;gap:6px;'
-                traceLabel.innerHTML = '🗺️ Terrain — Parcours <span style="font-size:9px;color:#888;font-weight:400;">(tap pour zoomer)</span>'
+                traceLabel.innerHTML = `${timedTrace?'⏱️ Parcours à suivre':'🗺️ Terrain — Parcours'} <span style="font-size:9px;color:#888;font-weight:400;">(tap pour zoomer)</span>`
                 const canvas = document.createElement('canvas')
                 canvas.width = 440; canvas.height = 280
                 canvas.style.cssText = 'width:100%;max-width:400px;border-radius:6px;border:1px solid #1e3a1e;cursor:pointer;'
